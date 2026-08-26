@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Revisión de reporte · Portal del cliente</title>
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          ink: '#10202E', accent: '#0C7C64', accentsoft: '#E6F2EF',
+          paper: '#F4F6F5', line: '#E1E7E6', muted: '#647079', danger: '#C0492F',
+        },
+        fontFamily: {
+          sans: ['Inter', 'system-ui', 'sans-serif'],
+          display: ['Fraunces', 'Georgia', 'serif'],
+        },
+      },
+    },
+  };
+</script>
+
+<style>
+  body { background: #F4F6F5; }
+  .num { font-variant-numeric: tabular-nums; }
+  input:focus, textarea:focus { outline: none; }
+  .tbl-wrap::-webkit-scrollbar { height: 8px; }
+  .tbl-wrap::-webkit-scrollbar-thumb { background: #cdd6d3; border-radius: 8px; }
+  @media print {
+    .no-print { display: none !important; }
+    body { background: #fff; }
+  }
+</style>
+</head>
+
+<body class="font-sans text-ink antialiased">
+
+<div id="app" class="hidden">
+
+  <header class="border-b border-line bg-white">
+    <div class="max-w-6xl mx-auto px-5 py-4 flex flex-wrap items-start justify-between gap-4">
+      <div>
+        <div class="text-[11px] uppercase tracking-wider text-accent font-semibold mb-1">Revisión de reporte</div>
+        <h1 id="hEmisor" class="font-display text-2xl text-ink leading-tight"></h1>
+        <div id="hEmisorDatos" class="text-xs text-muted mt-1"></div>
+      </div>
+      <div class="text-right text-xs text-muted leading-relaxed">
+        <div class="font-semibold text-ink text-sm num" id="hFolio"></div>
+        <div id="hPeriodo"></div>
+        <div id="hPeriodoDet" class="num"></div>
+        <div id="hEmitido" class="num"></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-5 py-6">
+
+    <!-- Cliente + totales -->
+    <div class="grid lg:grid-cols-[1fr_300px] gap-5 items-start">
+      <section class="bg-white rounded-2xl border border-line p-5">
+        <div class="text-[11px] uppercase tracking-wider text-muted mb-1">Facturar a</div>
+        <div id="cliNombre" class="font-display text-lg text-ink"></div>
+        <div id="cliDatos" class="text-sm text-muted mt-1 leading-relaxed"></div>
+      </section>
+
+      <aside class="bg-ink text-white rounded-2xl p-5">
+        <div class="text-[11px] uppercase tracking-wider text-white/50 mb-3">Total del período</div>
+        <div class="space-y-1.5 text-sm">
+          <div class="flex items-baseline justify-between">
+            <span class="text-white/50">Neto</span><span id="tNeto" class="num"></span>
+          </div>
+          <div id="tRowIva" class="hidden flex items-baseline justify-between">
+            <span id="tIvaLabel" class="text-white/50"></span><span id="tIva" class="num"></span>
+          </div>
+        </div>
+        <div class="pt-3 mt-3 border-t border-white/15">
+          <div id="tTotal" class="font-display text-3xl text-accentsoft num"></div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Secciones del reporte -->
+    <div id="secciones" class="mt-5 space-y-5"></div>
+
+    <!-- Respuesta del cliente -->
+    <section class="bg-white rounded-2xl border-2 border-accent/30 mt-5 p-5 sm:p-6 no-print">
+      <h2 class="font-display text-lg text-ink mb-1">Confirmar y emitir la orden de compra</h2>
+      <p class="text-sm text-muted mb-5">
+        Revisa el detalle de arriba. Si está conforme, ingresa el número de OC y envía la respuesta;
+        si hay algo que corregir, indícalo en las observaciones.
+      </p>
+
+      <div class="grid sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-medium text-muted mb-1" for="oc">N° de orden de compra</label>
+          <input id="oc" type="text" placeholder="Ej: OC-2026-0451" autocomplete="off"
+                 class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent bg-white text-sm num" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-muted mb-1" for="revisor">Revisado por</label>
+          <input id="revisor" type="text" placeholder="Nombre y cargo" autocomplete="off"
+                 class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent bg-white text-sm" />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-xs font-medium text-muted mb-1" for="obs">Observaciones <span class="text-muted/60">(opcional)</span></label>
+          <textarea id="obs" rows="2" placeholder="Ej: falta el reporte 1836, favor revisar."
+                    class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent bg-white text-sm resize-y"></textarea>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-2 mt-5">
+        <button id="btnAprobar" class="bg-accent text-white text-sm font-semibold px-5 py-2.5 rounded-lg hover:bg-[#0a6a55] transition">
+          Aprobar y enviar por correo
+        </button>
+        <button id="btnObjetar" class="text-sm font-medium px-5 py-2.5 rounded-lg border border-line hover:border-danger hover:text-danger transition">
+          Enviar observaciones
+        </button>
+        <button id="btnPDF" class="text-sm font-medium px-5 py-2.5 rounded-lg border border-line hover:border-ink transition">
+          Descargar PDF
+        </button>
+        <button id="btnImprimir" class="text-sm font-medium px-5 py-2.5 rounded-lg border border-line hover:border-ink transition">
+          Imprimir
+        </button>
+      </div>
+    </section>
+
+    <p class="text-center text-[11px] text-muted mt-6 no-print">
+      Este enlace contiene el reporte completo y se abre sin conexión a ningún servidor.
+      Nada de lo que escribas aquí se guarda ni se transmite: los botones preparan un correo para que tú lo envíes.
+    </p>
+  </main>
+</div>
+
+<!-- Estado sin datos -->
+<div id="vacio" class="hidden min-h-screen flex items-center justify-center px-5">
+  <div class="bg-white rounded-2xl border border-line p-8 max-w-md text-center">
+    <div class="font-display text-xl text-ink mb-2">Enlace incompleto</div>
+    <p class="text-sm text-muted" id="vacioMsg">
+      Este portal necesita el enlace completo que te envió el proveedor, incluida la parte que va después del símbolo <code class="text-ink">#</code>.
+      Copia el enlace otra vez desde el correo original y ábrelo entero.
+    </p>
+  </div>
+</div>
+
+<script>
+/* =========================================================================
+   1. LECTURA DEL ENLACE
+   El reporte viaja en el fragmento (#d=...), que el navegador nunca envía
+   al servidor. Sin backend, y sin exponer los datos en los registros web.
+   ========================================================================= */
+const $ = (id) => document.getElementById(id);
+let R = null;   // reporte decodificado
+
+function b64urlDecode(s) {
+  const norm = s.replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(norm + '='.repeat((4 - norm.length % 4) % 4));
+  const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+
+function leerReporte() {
+  const hash = location.hash || '';
+  const m = hash.match(/[#&]d=([^&]+)/);
+  if (!m) return null;
+  try { return JSON.parse(b64urlDecode(m[1])); }
+  catch (e) { return { __error: e.message }; }
+}
+
+/* =========================================================================
+   2. FORMATOS Y CÁLCULO (mismas fórmulas que la app del emisor)
+   ========================================================================= */
+const LOCALE_MONEDA = {
+  CLP: 'es-CL', USD: 'en-US', EUR: 'es-ES', GBP: 'en-GB', JPY: 'ja-JP',
+  ARS: 'es-AR', PEN: 'es-PE', COP: 'es-CO', MXN: 'es-MX', BRL: 'pt-BR',
+  UYU: 'es-UY', BOB: 'es-BO', PYG: 'es-PY', CAD: 'en-CA', AUD: 'en-AU', CHF: 'de-CH',
+};
+const SIN_DECIMALES = ['CLP', 'JPY', 'KRW', 'PYG', 'ISK', 'VND'];
+
+function fmtMoney(n) {
+  const moneda = (R && R.mo) || 'CLP';
+  const val = Number(n) || 0;
+  const locale = LOCALE_MONEDA[moneda] || 'es-CL';
+  const dec = SIN_DECIMALES.includes(moneda) ? 0 : 2;
+  try {
+    return new Intl.NumberFormat(locale, {
+      style: 'currency', currency: moneda,
+      minimumFractionDigits: dec, maximumFractionDigits: dec,
+    }).format(val);
+  } catch (e) {
+    return moneda + ' ' + val.toLocaleString(locale, { maximumFractionDigits: dec });
+  }
+}
+function fmtNum(n, dec = 2) {
+  return Number(Number(n).toFixed(dec)).toLocaleString('es-CL', { maximumFractionDigits: dec });
+}
+function fmtFecha(iso) {
+  if (!iso) return '';
+  const [y, m, d] = String(iso).split('-');
+  return `${d}-${m}-${y}`;
+}
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+}
+
+function neto(l) {
+  switch (l.t) {
+    case 'viajes':   return (Number(l.c) || 0) * (Number(l.v) || 0);
+    case 'arriendo': return (Number(l.db) || 0) ? (Number(l.vm) || 0) / Number(l.db) * (Number(l.dt) || 0) : 0;
+    case 'horas':    return (Number(l.h) || 0) * (Number(l.tf) || 0);
+    default:         return Number(l.mo) || 0;
+  }
+}
+function pct() { return Number(R.iv) || 0; }
+function iva(l) { return neto(l) * pct() / 100; }
+function total(l) { return neto(l) + iva(l); }
+
+function valorUnit(l) {
+  switch (l.t) {
+    case 'viajes':   return Number(l.v) || 0;
+    case 'arriendo': return (Number(l.vm) || 0) / (Number(l.db) || 1);
+    case 'horas':    return Number(l.tf) || 0;
+    default:         return Number(l.mo) || 0;
+  }
+}
+function cantidad(l) {
+  switch (l.t) {
+    case 'viajes':   return fmtNum(l.c, 0);
+    case 'arriendo': return `${fmtNum(l.dt, 0)}/${fmtNum(l.db, 0)} d`;
+    case 'horas':    return `${fmtNum(l.h)} h`;
+    default:         return '1';
+  }
+}
+function totales(lineas) {
+  const n = lineas.reduce((s, l) => s + neto(l), 0);
+  const viajes = lineas.reduce((s, l) => s + (l.t === 'viajes' ? Number(l.c) || 0 : 0), 0);
+  const dias = lineas.reduce((s, l) => s + (l.t === 'arriendo' ? Number(l.dt) || 0 : 0), 0);
+  const horas = lineas.reduce((s, l) => s + (l.t === 'horas' ? Number(l.h) || 0 : 0), 0);
+  const imp = n * pct() / 100;
+  return { neto: n, viajes, dias, horas, iva: imp, total: n + imp };
+}
+
+/* =========================================================================
+   3. RENDER
+   ========================================================================= */
+function seccionHTML(titulo, lineas, esArriendo) {
+  if (!lineas.length) return '';
+  const t = totales(lineas);
+  const hayIva = pct() > 0;
+
+  const resumen = esArriendo
+    ? `${lineas.length} línea(s) · ${fmtNum(t.dias, 0)} días`
+    : `${lineas.length} reporte(s) · ${fmtNum(t.viajes, 0)} viajes`;
+
+  const cabeceras = esArriendo
+    ? ['Descripción', 'Desde', 'Valor mes', 'Días', 'Valor día', 'Neto']
+    : ['Fecha', 'N° Rep.', 'Observaciones', 'Solicitante', 'Cant.', 'Valor unit.', 'Neto'];
+  if (hayIva) cabeceras.push(R.ivn || 'IVA', 'Total c/IVA');
+
+  const filas = lineas.map(l => {
+    const celdas = esArriendo
+      ? [
+          `<td class="px-4 py-3">${escapeHtml(l.d)}</td>`,
+          `<td class="px-3 py-3 num text-muted whitespace-nowrap">${fmtFecha(l.f)}</td>`,
+          `<td class="px-3 py-3 num text-right whitespace-nowrap">${fmtMoney(l.vm)}</td>`,
+          `<td class="px-3 py-3 num text-right whitespace-nowrap">${fmtNum(l.dt, 0)} de ${fmtNum(l.db, 0)}</td>`,
+          `<td class="px-3 py-3 num text-right text-muted whitespace-nowrap">${fmtMoney(valorUnit(l))}</td>`,
+          `<td class="px-3 py-3 num text-right font-semibold whitespace-nowrap">${fmtMoney(neto(l))}</td>`,
+        ]
+      : [
+          `<td class="px-4 py-3 num whitespace-nowrap">${fmtFecha(l.f)}</td>`,
+          `<td class="px-3 py-3 num text-muted whitespace-nowrap">${escapeHtml(l.r || '—')}</td>`,
+          `<td class="px-3 py-3 text-muted">${escapeHtml(l.d)}</td>`,
+          `<td class="px-3 py-3 text-muted whitespace-nowrap">${escapeHtml(l.s || '—')}</td>`,
+          `<td class="px-3 py-3 num text-right whitespace-nowrap">${cantidad(l)}</td>`,
+          `<td class="px-3 py-3 num text-right text-muted whitespace-nowrap">${fmtMoney(valorUnit(l))}</td>`,
+          `<td class="px-3 py-3 num text-right font-semibold whitespace-nowrap">${fmtMoney(neto(l))}</td>`,
+        ];
+    if (hayIva) {
+      celdas.push(`<td class="px-3 py-3 num text-right text-muted whitespace-nowrap">${fmtMoney(iva(l))}</td>`);
+      celdas.push(`<td class="px-4 py-3 num text-right whitespace-nowrap">${fmtMoney(total(l))}</td>`);
+    }
+    return `<tr class="border-b border-line last:border-0 align-top hover:bg-paper/50">${celdas.join('')}</tr>`;
+  }).join('');
+
+  const nCols = cabeceras.length;
+  const pieCeldas = [
+    `<td colspan="${nCols - (hayIva ? 3 : 1)}" class="px-4 py-3 text-right text-xs font-semibold text-muted uppercase tracking-wider">Subtotal ${escapeHtml(titulo.toLowerCase())}</td>`,
+    `<td class="px-3 py-3 num text-right font-semibold">${fmtMoney(t.neto)}</td>`,
+  ];
+  if (hayIva) {
+    pieCeldas.push(`<td class="px-3 py-3 num text-right text-muted">${fmtMoney(t.iva)}</td>`);
+    pieCeldas.push(`<td class="px-4 py-3 num text-right font-bold">${fmtMoney(t.total)}</td>`);
+  }
+
+  return `
+    <section class="bg-white rounded-2xl border border-line overflow-hidden">
+      <div class="flex flex-wrap items-baseline justify-between gap-2 px-5 py-4 border-b border-line">
+        <h2 class="font-display text-lg text-ink">${escapeHtml(titulo)}</h2>
+        <div class="text-xs text-muted num">${resumen}</div>
+      </div>
+      <div class="tbl-wrap overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="text-left text-muted border-b border-line bg-paper/60">
+              ${cabeceras.map((c, i) => `<th class="${i === 0 ? 'px-4' : 'px-3'} py-3 font-medium ${i >= (esArriendo ? 2 : 4) ? 'text-right' : ''}">${escapeHtml(c)}</th>`).join('')}
+            </tr>
+          </thead>
+          <tbody>${filas}</tbody>
+          <tfoot><tr class="bg-accentsoft/60 border-t-2 border-accent/20">${pieCeldas.join('')}</tr></tfoot>
+        </table>
+      </div>
+    </section>`;
+}
+
+function render() {
+  const e = R.e || {}, c = R.c || {};
+  $('hEmisor').textContent = e.n || 'Proveedor';
+  $('hEmisorDatos').textContent = [e.ru, e.r ? 'RUT: ' + e.r : '', [e.m, e.t].filter(Boolean).join(' · ')].filter(Boolean).join('  ·  ');
+  $('hFolio').textContent = 'Documento ' + (R.fo || '');
+  $('hPeriodo').textContent = 'Período: ' + (R.pe || '');
+  $('hPeriodoDet').textContent = R.pd || '';
+  $('hEmitido').textContent = 'Emitido: ' + fmtFecha(R.em);
+
+  $('cliNombre').textContent = c.n || '—';
+  $('cliDatos').innerHTML = [c.r ? 'RUT: ' + escapeHtml(c.r) : '', escapeHtml(c.d || ''), [c.m, c.t].filter(Boolean).map(escapeHtml).join(' · ')]
+    .filter(Boolean).join('<br />');
+
+  $('secciones').innerHTML =
+    seccionHTML('Arriendo de equipos', R.a || [], true) +
+    seccionHTML('Movimientos', R.l || [], false);
+
+  const t = totales([...(R.a || []), ...(R.l || [])]);
+  $('tNeto').textContent = fmtMoney(t.neto);
+  $('tTotal').textContent = fmtMoney(t.total);
+  if (pct() > 0) {
+    $('tRowIva').classList.remove('hidden');
+    $('tRowIva').classList.add('flex');
+    $('tIvaLabel').textContent = `${R.ivn || 'IVA'} ${fmtNum(pct(), 1)}%`;
+    $('tIva').textContent = fmtMoney(t.iva);
+  }
+
+  document.title = `Reporte ${R.fo || ''} · ${c.n || ''}`.trim();
+}
+
+/* =========================================================================
+   4. RESPUESTA DEL CLIENTE
+   Sin backend no hay dónde guardar la aprobación: el portal prepara un
+   correo con todo el detalle para que el cliente lo envíe.
+   ========================================================================= */
+function cuerpoRespuesta(aprueba) {
+  const t = totales([...(R.a || []), ...(R.l || [])]);
+  const oc = $('oc').value.trim();
+  const revisor = $('revisor').value.trim();
+  const obs = $('obs').value.trim();
+  const lineas = [
+    aprueba ? 'REPORTE APROBADO' : 'REPORTE CON OBSERVACIONES',
+    '',
+    `Documento: ${R.fo || ''}`,
+    `Período: ${R.pe || ''}${R.pd ? ' (' + R.pd + ')' : ''}`,
+    `Cliente: ${(R.c || {}).n || ''}`,
+    '',
+    `Total neto: ${fmtMoney(t.neto)}`,
+  ];
+  if (pct() > 0) lineas.push(`${R.ivn || 'IVA'} ${fmtNum(pct(), 1)}%: ${fmtMoney(t.iva)}`);
+  lineas.push(`TOTAL: ${fmtMoney(t.total)}`);
+  lineas.push('');
+  if (aprueba) lineas.push(`N° de orden de compra: ${oc || '(pendiente)'}`);
+  if (revisor) lineas.push(`Revisado por: ${revisor}`);
+  if (obs) { lineas.push('', 'Observaciones:', obs); }
+  return lineas.join('\n');
+}
+
+function enviarCorreo(aprueba) {
+  if (aprueba && !$('oc').value.trim()) {
+    if (!confirm('No indicaste el N° de orden de compra.\n\n¿Enviar la aprobación de todos modos?')) return;
+  }
+  if (!aprueba && !$('obs').value.trim()) {
+    alert('Escribe primero qué hay que corregir en el campo de observaciones.');
+    $('obs').focus();
+    return;
+  }
+  const e = R.e || {};
+  const asunto = (aprueba ? 'Aprobación' : 'Observaciones') +
+    ` reporte ${R.fo || ''} — ${R.pe || ''}`;
+  const url = 'mailto:' + encodeURIComponent(e.m || '') +
+    '?subject=' + encodeURIComponent(asunto) +
+    '&body=' + encodeURIComponent(cuerpoRespuesta(aprueba));
+  location.href = url;
+}
+
+/* =========================================================================
+   5. PDF (versión del cliente, con la OC si la escribió)
+   ========================================================================= */
+function generarPDF() {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: 'pt', format: 'a4', orientation: 'landscape' });
+  const W = doc.internal.pageSize.getWidth();
+  const H = doc.internal.pageSize.getHeight();
+  const M = 36;
+  const ink = [16, 32, 46], accent = [12, 124, 100], muted = [100, 112, 121];
+  const hayIva = pct() > 0;
+  const e = R.e || {}, c = R.c || {};
+
+  doc.setFillColor(...ink);
+  doc.rect(0, 0, W, 92, 'F');
+  doc.setFillColor(...accent);
+  doc.rect(0, 92, W, 4, 'F');
+  doc.setTextColor(255, 255, 255);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(17);
+  doc.text(e.n || 'Proveedor', M, 40);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.setTextColor(205, 214, 211);
+  [e.ru, e.r ? 'RUT: ' + e.r : '', [e.m, e.t].filter(Boolean).join('  ·  ')]
+    .filter(Boolean).forEach((t, i) => doc.text(t, M, 57 + i * 12));
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.setTextColor(255, 255, 255);
+  doc.text('REPORTE DE MOVIMIENTOS', W - M, 32, { align: 'right' });
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.setTextColor(205, 214, 211);
+  ['Documento ' + (R.fo || ''), 'Período: ' + (R.pe || ''), R.pd || '', 'Emitido: ' + fmtFecha(R.em)]
+    .filter(Boolean).forEach((t, i) => doc.text(t, W - M, 46 + i * 12, { align: 'right' }));
+
+  let y = 118;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.5);
+  doc.setTextColor(...muted);
+  doc.text('FACTURAR A', M, y);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11.5);
+  doc.setTextColor(...ink);
+  doc.text(c.n || '—', M, y + 15);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.setTextColor(...muted);
+  const li = [c.r ? 'RUT: ' + c.r : '', c.d, [c.m, c.t].filter(Boolean).join('  ·  ')].filter(Boolean);
+  li.forEach((t, i) => doc.text(t, M, y + 29 + i * 12));
+
+  // Sello de la OC, a la derecha del bloque del cliente
+  const oc = $('oc').value.trim();
+  const revisor = $('revisor').value.trim();
+  if (oc || revisor) {
+    const bw = 250, bx = W - M - bw;
+    doc.setDrawColor(...accent);
+    doc.setLineWidth(1);
+    doc.roundedRect(bx, y - 12, bw, 54, 4, 4, 'S');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor(...accent);
+    doc.text('APROBADO POR EL CLIENTE', bx + 12, y + 2);
+    doc.setFontSize(12);
+    doc.setTextColor(...ink);
+    doc.text(oc ? 'OC ' + oc : 'Sin N° de OC', bx + 12, y + 20);
+    if (revisor) {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      doc.setTextColor(...muted);
+      doc.text(revisor, bx + 12, y + 34);
+    }
+  }
+  y += 29 + li.length * 12 + 14;
+
+  const estilos = { font: 'helvetica', fontSize: 8, cellPadding: 4.5, textColor: ink, lineColor: [225, 231, 230], lineWidth: 0.5, overflow: 'linebreak' };
+  const dosSecciones = (R.a || []).length > 0 && (R.l || []).length > 0;
+
+  const titulo = (texto, arriba) => {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(...accent);
+    doc.text(texto.toUpperCase(), M, arriba);
+    doc.setDrawColor(...accent);
+    doc.setLineWidth(1);
+    doc.line(M, arriba + 4, W - M, arriba + 4);
+    return arriba + 14;
+  };
+
+  function tabla(lineas, esArriendo, startY) {
+    const head = esArriendo
+      ? ['Descripción', 'Desde', 'Valor mes', 'Días', 'Valor día', 'Neto']
+      : ['Fecha', 'N° Rep.', 'Observaciones', 'Solicitante', 'Cant.', 'Valor unit.', 'Neto'];
+    if (hayIva) head.push(R.ivn || 'IVA', 'Total c/IVA');
+
+    const body = lineas.map(l => {
+      const fila = esArriendo
+        ? [l.d, fmtFecha(l.f), fmtMoney(l.vm), `${fmtNum(l.dt, 0)} de ${fmtNum(l.db, 0)}`, fmtMoney(valorUnit(l)), fmtMoney(neto(l))]
+        : [fmtFecha(l.f), l.r || '—', l.d, l.s || '—', cantidad(l), fmtMoney(valorUnit(l)), fmtMoney(neto(l))];
+      if (hayIva) fila.push(fmtMoney(iva(l)), fmtMoney(total(l)));
+      return fila;
+    });
+
+    const t = totales(lineas);
+    const colsAntes = esArriendo ? 3 : 4;
+    const foot = [
+      { content: esArriendo ? 'Subtotal arriendo de equipos' : 'Subtotal movimientos', colSpan: colsAntes, styles: { halign: 'left', fontStyle: 'bold' } },
+      { content: esArriendo ? `${fmtNum(t.dias, 0)} días` : `${fmtNum(t.viajes, 0)} viajes`, styles: { halign: 'right', fontStyle: 'bold' } },
+      { content: '', styles: { halign: 'right' } },
+      { content: fmtMoney(t.neto), styles: { halign: 'right', fontStyle: 'bold' } },
+    ];
+    if (hayIva) {
+      foot.push({ content: fmtMoney(t.iva), styles: { halign: 'right' } });
+      foot.push({ content: fmtMoney(t.total), styles: { halign: 'right', fontStyle: 'bold' } });
+    }
+
+    const cols = esArriendo
+      ? { 0: { cellWidth: hayIva ? 250 : 300 }, 1: { cellWidth: 56 }, 2: { cellWidth: 74, halign: 'right' },
+          3: { cellWidth: 62, halign: 'right' }, 4: { cellWidth: 64, halign: 'right', textColor: muted },
+          5: { cellWidth: 70, halign: 'right', fontStyle: 'bold' },
+          6: { cellWidth: 58, halign: 'right', textColor: muted }, 7: { cellWidth: 70, halign: 'right', fontStyle: 'bold' } }
+      : { 0: { cellWidth: 52 }, 1: { cellWidth: 42, halign: 'right' }, 2: { cellWidth: hayIva ? 205 : 265 },
+          3: { cellWidth: 62 }, 4: { cellWidth: 44, halign: 'right' },
+          5: { cellWidth: 62, halign: 'right', textColor: muted }, 6: { cellWidth: 68, halign: 'right', fontStyle: 'bold' },
+          7: { cellWidth: 58, halign: 'right', textColor: muted }, 8: { cellWidth: 70, halign: 'right', fontStyle: 'bold' } };
+
+    doc.autoTable({
+      startY, head: [head], body, foot: [foot],
+      margin: { left: M, right: M, bottom: 52 },
+      styles: estilos,
+      headStyles: { fillColor: ink, textColor: 255, fontStyle: 'bold', fontSize: 8 },
+      alternateRowStyles: { fillColor: [244, 246, 245] },
+      footStyles: { fillColor: [237, 243, 241], fontSize: 8.5, textColor: ink },
+      columnStyles: cols,
+    });
+    return doc.lastAutoTable.finalY;
+  }
+
+  if ((R.a || []).length) {
+    if (dosSecciones) y = titulo('Arriendo de equipos', y + 4);
+    y = tabla(R.a, true, y) + (dosSecciones ? 26 : 0);
+  }
+  if ((R.l || []).length) {
+    if (dosSecciones) {
+      if (y + 90 > H - 52) { doc.addPage(); y = 52; }
+      y = titulo('Movimientos', y);
+    }
+    y = tabla(R.l, false, y);
+  }
+
+  const t = totales([...(R.a || []), ...(R.l || [])]);
+  if (dosSecciones) {
+    let by = y + 18;
+    const alto = hayIva ? 54 : 34, ancho = 260, x = W - M - ancho;
+    if (by + alto > H - 52) { doc.addPage(); by = 52; }
+    doc.setFillColor(...ink);
+    doc.rect(x, by, ancho, alto, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    let ly = by + 15;
+    doc.text('Total neto del período', x + 12, ly);
+    doc.text(fmtMoney(t.neto), x + ancho - 12, ly, { align: 'right' });
+    if (hayIva) {
+      ly += 13;
+      doc.text(`${R.ivn || 'IVA'} ${fmtNum(pct(), 1)}%`, x + 12, ly);
+      doc.text(fmtMoney(t.iva), x + ancho - 12, ly, { align: 'right' });
+    }
+    ly += 16;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.text('TOTAL A FACTURAR', x + 12, ly);
+    doc.setTextColor(230, 242, 239);
+    doc.text(fmtMoney(t.total), x + ancho - 12, ly, { align: 'right' });
+    y = by + alto;
+  }
+
+  const obs = $('obs').value.trim();
+  if (obs || R.nt) {
+    let ny = y + 20;
+    const bloques = [];
+    if (R.nt) bloques.push(['NOTAS DEL PROVEEDOR', R.nt]);
+    if (obs) bloques.push(['OBSERVACIONES DEL CLIENTE', obs]);
+    bloques.forEach(([tit, txt]) => {
+      const lns = doc.splitTextToSize(txt, W - M * 2);
+      if (ny + lns.length * 11 + 16 > H - 52) { doc.addPage(); ny = 52; }
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.5);
+      doc.setTextColor(...muted);
+      doc.text(tit, M, ny);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9);
+      doc.setTextColor(...ink);
+      doc.text(lns, M, ny + 13);
+      ny += 13 + lns.length * 11 + 14;
+    });
+  }
+
+  const pages = doc.internal.getNumberOfPages();
+  for (let i = 1; i <= pages; i++) {
+    doc.setPage(i);
+    doc.setFontSize(8);
+    doc.setTextColor(...muted);
+    doc.text(`Reporte ${R.fo || ''}${oc ? ' · OC ' + oc : ''}`, M, H - 20);
+    doc.text(`Página ${i} de ${pages}`, W - M, H - 20, { align: 'right' });
+  }
+
+  const nombre = ['reporte', (R.fo || '').toLowerCase(), oc ? 'oc-' + oc.toLowerCase() : '']
+    .filter(Boolean).join('-').replace(/[^a-z0-9-]+/g, '-');
+  doc.save(nombre + '.pdf');
+}
+
+/* =========================================================================
+   6. ARRANQUE
+   ========================================================================= */
+(function init() {
+  R = leerReporte();
+  if (!R || R.__error || !(R.a || R.l)) {
+    if (R && R.__error) {
+      $('vacioMsg').textContent = 'El enlace llegó incompleto o dañado. Pídele al proveedor que te lo reenvíe.';
+    }
+    $('vacio').classList.remove('hidden');
+    $('vacio').classList.add('flex');
+    return;
+  }
+  $('app').classList.remove('hidden');
+  render();
+
+  $('btnAprobar').addEventListener('click', () => enviarCorreo(true));
+  $('btnObjetar').addEventListener('click', () => enviarCorreo(false));
+  $('btnPDF').addEventListener('click', generarPDF);
+  $('btnImprimir').addEventListener('click', () => window.print());
+})();
+</script>
+</body>
+</html>

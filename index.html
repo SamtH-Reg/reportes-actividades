@@ -219,7 +219,9 @@
       <!-- Resumen del período -->
       <aside class="bg-ink text-white rounded-2xl p-5 sm:p-6 lg:sticky lg:top-20">
         <div class="text-[11px] uppercase tracking-wider text-white/50 mb-1">Totales del período</div>
-        <div id="sumPeriodo" class="font-display text-xl mb-5">—</div>
+        <div id="sumPeriodo" class="font-display text-xl">—</div>
+        <div id="sumPeriodoDet" class="hidden text-[11px] text-white/40 num mb-1"></div>
+        <div class="mb-4"></div>
 
         <div class="space-y-4">
           <div class="grid grid-cols-2 gap-4">
@@ -257,6 +259,9 @@
         <button id="btnPDF" class="w-full mt-6 bg-white text-ink text-sm font-semibold py-3 rounded-lg hover:bg-accentsoft transition">
           Descargar PDF del período
         </button>
+        <button id="btnPortal" class="w-full mt-2 bg-accent text-white text-sm font-semibold py-2.5 rounded-lg hover:bg-[#0a6a55] transition">
+          Enviar al cliente
+        </button>
         <button id="btnCSV" class="w-full mt-2 border border-white/20 text-white/80 text-sm font-medium py-2.5 rounded-lg hover:bg-white/10 transition">
           Exportar CSV del período
         </button>
@@ -267,9 +272,34 @@
     <section class="bg-white rounded-2xl border border-line mt-5 overflow-hidden">
       <div class="flex flex-wrap items-end gap-3 p-5 border-b border-line">
         <div>
-          <label class="block text-xs font-medium text-muted mb-1" for="filtroMes">Período</label>
+          <label class="block text-xs font-medium text-muted mb-1" for="filtroModo">Período</label>
+          <select id="filtroModo" class="px-3 py-2 rounded-lg border border-line focus:border-accent bg-white text-sm">
+            <option value="mes">Mes calendario</option>
+            <option value="rango">Rango de fechas</option>
+            <option value="todo">Todo el historial</option>
+          </select>
+        </div>
+        <div id="grpMes">
+          <label class="block text-xs font-medium text-muted mb-1" for="filtroMes">Mes</label>
           <input id="filtroMes" type="month"
                  class="px-3 py-2 rounded-lg border border-line focus:border-accent bg-white text-sm num" />
+        </div>
+        <div id="grpRango" class="hidden items-end gap-2">
+          <div>
+            <label class="block text-xs font-medium text-muted mb-1" for="filtroDesde">Desde</label>
+            <input id="filtroDesde" type="date"
+                   class="px-3 py-2 rounded-lg border border-line focus:border-accent bg-white text-sm num" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-muted mb-1" for="filtroHasta">Hasta</label>
+            <input id="filtroHasta" type="date"
+                   class="px-3 py-2 rounded-lg border border-line focus:border-accent bg-white text-sm num" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-muted mb-1" for="filtroEtiqueta">Nombre del período <span class="text-muted/60">(opcional)</span></label>
+            <input id="filtroEtiqueta" type="text" placeholder="Ej: Quincena 24 jul – 8 ago" autocomplete="off"
+                   class="px-3 py-2 rounded-lg border border-line focus:border-accent bg-white text-sm min-w-[190px]" />
+          </div>
         </div>
         <div>
           <label class="block text-xs font-medium text-muted mb-1" for="filtroCliente">Cliente</label>
@@ -283,11 +313,6 @@
             <option value="">Todos</option>
           </select>
         </div>
-        <label class="flex items-center gap-2 text-sm text-muted select-none cursor-pointer pb-2">
-          <input id="filtroTodo" type="checkbox" class="accent-accent w-4 h-4" />
-          Ver todo el historial
-        </label>
-
         <div class="ml-auto flex flex-wrap items-center gap-2 pb-0.5">
           <button id="btnExcel" class="text-xs font-medium text-accent hover:text-white hover:bg-accent px-3 py-2 rounded-lg border border-accent/40 transition">
             Importar Excel
@@ -416,6 +441,13 @@
         </div>
 
         <div>
+          <label class="block text-xs font-medium text-muted mb-1" for="cfgUrlPortal">Dirección del portal del cliente</label>
+          <input id="cfgUrlPortal" type="text" placeholder="https://usuario.github.io/repo/portal.html"
+                 class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent text-sm" />
+          <p class="text-[11px] text-muted mt-1">Se usa para armar el enlace de revisión que envías al cliente.</p>
+        </div>
+
+        <div>
           <label class="block text-xs font-medium text-muted mb-1" for="cfgNotas">Notas / condiciones de pago</label>
           <textarea id="cfgNotas" rows="2" placeholder="Ej: Pago a 30 días. Transferencia a cuenta corriente…"
                     class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent text-sm resize-y"></textarea>
@@ -536,6 +568,7 @@ const EMISOR_DEFAULT = {
   folioPrefijo: 'RA-',
   folioNum: 1,
   notas: '',
+  urlPortal: 'https://samth-reg.github.io/reportes-actividades/portal.html',
 };
 
 function nuevoId() {
@@ -637,9 +670,46 @@ function hoyISO() {
 }
 function mesActual() { return hoyISO().slice(0, 7); }
 
+function modoPeriodo() {
+  const m = $('filtroModo');
+  return m ? m.value : 'mes';
+}
+
 function mesFiltro() {
   const v = $('filtroMes').value;
   return /^\d{4}-\d{2}$/.test(v) ? v : mesActual();
+}
+
+/* Mes de referencia para el ejemplo y para fechas sin año en las planillas. */
+function mesReferencia() {
+  if (modoPeriodo() === 'rango') {
+    const d = $('filtroDesde').value;
+    if (/^\d{4}-\d{2}/.test(d)) return d.slice(0, 7);
+  }
+  return mesFiltro();
+}
+
+/* Extremos del período activo, en ISO. Vacíos = sin límite. */
+function rangoPeriodo() {
+  const modo = modoPeriodo();
+  if (modo === 'todo') return { desde: '', hasta: '' };
+  if (modo === 'rango') {
+    let desde = $('filtroDesde').value, hasta = $('filtroHasta').value;
+    if (desde && hasta && desde > hasta) { const t = desde; desde = hasta; hasta = t; }
+    return { desde, hasta };
+  }
+  const mes = mesFiltro();
+  const [y, m] = mes.split('-').map(Number);
+  const ultimo = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return { desde: mes + '-01', hasta: mes + '-' + String(ultimo).padStart(2, '0') };
+}
+
+function dentroDelPeriodo(fecha) {
+  const { desde, hasta } = rangoPeriodo();
+  if (!fecha) return false;
+  if (desde && fecha < desde) return false;
+  if (hasta && fecha > hasta) return false;
+  return true;
 }
 
 function escapeHtml(s) {
@@ -856,13 +926,11 @@ function eliminarCliente(id) {
    5. FILTRADO Y TOTALES
    ========================================================================= */
 function actividadesFiltradas() {
-  const verTodo = $('filtroTodo').checked;
-  const mes = mesFiltro();
   const cliente = $('filtroCliente').value;
   const solicitante = $('filtroSolicitante').value;
   return actividades
     .map((a, i) => ({ a, i }))
-    .filter(({ a }) => verTodo || (a.fecha && a.fecha.startsWith(mes)))
+    .filter(({ a }) => dentroDelPeriodo(a.fecha))
     .filter(({ a }) => !cliente || a.cliente === cliente)
     .filter(({ a }) => !solicitante || a.solicitante === solicitante)
     .sort((x, y) => {
@@ -885,7 +953,50 @@ function calcularTotales(lista) {
 }
 
 function periodoTexto() {
-  return $('filtroTodo').checked ? 'Historial completo' : nombreMes(mesFiltro());
+  const modo = modoPeriodo();
+  if (modo === 'todo') return 'Historial completo';
+  if (modo === 'rango') {
+    const etiqueta = ($('filtroEtiqueta').value || '').trim();
+    if (etiqueta) return etiqueta;
+    const { desde, hasta } = rangoPeriodo();
+    if (desde && hasta) return `${fmtFecha(desde)} al ${fmtFecha(hasta)}`;
+    if (desde) return `Desde ${fmtFecha(desde)}`;
+    if (hasta) return `Hasta ${fmtFecha(hasta)}`;
+    return 'Sin fechas definidas';
+  }
+  return nombreMes(mesFiltro());
+}
+
+/* Subtítulo con las fechas exactas, cuando el período lleva nombre propio. */
+function periodoDetalle() {
+  const { desde, hasta } = rangoPeriodo();
+  if (!desde || !hasta) return '';
+  const texto = `${fmtFecha(desde)} al ${fmtFecha(hasta)}`;
+  return periodoTexto() === texto ? '' : texto;
+}
+
+/* Separa el período en las dos secciones del reporte. */
+function porSecciones(lista) {
+  return {
+    arriendo: lista.filter(a => a.tipo === 'arriendo'),
+    movimientos: lista.filter(a => a.tipo !== 'arriendo'),
+  };
+}
+
+function aplicarModoPeriodo() {
+  const modo = modoPeriodo();
+  $('grpMes').classList.toggle('hidden', modo !== 'mes');
+  $('grpRango').classList.toggle('hidden', modo !== 'rango');
+  $('grpRango').classList.toggle('flex', modo === 'rango');
+}
+
+/* Fija el período a un rango concreto (lo usa el importador). */
+function fijarRango(desde, hasta, etiqueta) {
+  $('filtroModo').value = 'rango';
+  $('filtroDesde').value = desde;
+  $('filtroHasta').value = hasta;
+  if (etiqueta !== undefined) $('filtroEtiqueta').value = etiqueta;
+  aplicarModoPeriodo();
 }
 
 function clienteDelReporte(lista) {
@@ -916,9 +1027,32 @@ function render() {
   const hayIva = pctIva() > 0;
   tbody.innerHTML = '';
 
-  lista.forEach(a => {
+  const secciones = porSecciones(lista);
+  const dosSecciones = secciones.arriendo.length > 0 && secciones.movimientos.length > 0;
+
+  const filaSeccion = (titulo, sub) => {
     const tr = document.createElement('tr');
-    tr.className = 'border-b border-line last:border-0 hover:bg-paper/50 align-top';
+    tr.className = 'bg-ink/[0.04]';
+    tr.innerHTML = `<td colspan="9" class="px-5 py-2 text-[11px] font-semibold uppercase tracking-wider text-ink">
+      ${escapeHtml(titulo)} <span class="font-normal normal-case tracking-normal text-muted">· ${escapeHtml(sub)}</span></td>`;
+    tbody.appendChild(tr);
+  };
+
+  const filaSubtotal = (grupo) => {
+    const st = calcularTotales(grupo);
+    const tr = document.createElement('tr');
+    tr.className = 'border-b border-line bg-paper/70';
+    tr.innerHTML = `
+      <td colspan="6" class="px-5 py-2 text-right text-xs font-medium text-muted">Subtotal de la sección</td>
+      <td class="px-3 py-2 text-right font-semibold num">${fmtMoney(st.neto)}</td>
+      <td class="px-3 py-2 text-right num text-muted">${hayIva ? fmtMoney(st.total) : '—'}</td>
+      <td></td>`;
+    tbody.appendChild(tr);
+  };
+
+  const filaMovimiento = (a) => {
+    const tr = document.createElement('tr');
+    tr.className = 'border-b border-line hover:bg-paper/50 align-top';
     const cat = a.categoria
       ? `<div class="mt-1"><span class="inline-block text-[10px] px-2 py-0.5 rounded-full bg-accentsoft text-accent">${escapeHtml(a.categoria)}</span></div>`
       : '';
@@ -936,7 +1070,21 @@ function render() {
         <button data-del="${escapeAttr(a.id)}"  class="text-xs text-muted hover:text-danger px-2 py-1">Eliminar</button>
       </td>`;
     tbody.appendChild(tr);
-  });
+  };
+
+  if (dosSecciones) {
+    const ta = calcularTotales(secciones.arriendo);
+    filaSeccion('Arriendo de equipos', `${secciones.arriendo.length} línea(s) · ${fmtNum(ta.dias, 0)} días`);
+    secciones.arriendo.forEach(filaMovimiento);
+    filaSubtotal(secciones.arriendo);
+
+    const tm = calcularTotales(secciones.movimientos);
+    filaSeccion('Movimientos', `${secciones.movimientos.length} reporte(s) · ${fmtNum(tm.viajes, 0)} viajes`);
+    secciones.movimientos.forEach(filaMovimiento);
+    filaSubtotal(secciones.movimientos);
+  } else {
+    lista.forEach(filaMovimiento);
+  }
 
   $('emptyState').classList.toggle('hidden', lista.length > 0);
 
@@ -946,6 +1094,9 @@ function render() {
   $('sumSubtotal').textContent = fmtMoney(t.neto);
   $('sumMonto').textContent = fmtMoney(t.total);
   $('sumPeriodo').textContent = periodoTexto();
+  const det = periodoDetalle();
+  $('sumPeriodoDet').textContent = det;
+  $('sumPeriodoDet').classList.toggle('hidden', !det);
 
   $('rowHoras').classList.toggle('hidden', t.horas <= 0);
   $('sumHoras').textContent = fmtNum(t.horas);
@@ -1250,7 +1401,7 @@ function importarExcel(file) {
         const iBase = col(m, 'dias proporcional', 'proporcional');
         const iDias = col(m, 'dias de trabajo');
         const iObs = col(m, 'observacion');
-        const anio = Number(mesFiltro().slice(0, 4));
+        const anio = Number(mesReferencia().slice(0, 4));
         let leidas = 0;
 
         for (let r = arr.fila + 1; r < filas.length; r++) {
@@ -1262,7 +1413,7 @@ function importarExcel(file) {
           const turnos = iTurnos >= 0 ? String(f[iTurnos] ?? '').trim() : '';
           nuevas.push({
             tipo: 'arriendo',
-            fecha: isoDesdeTexto(obs, anio) || `${mesFiltro()}-01`,
+            fecha: isoDesdeTexto(obs, anio) || `${mesReferencia()}-01`,
             reporte: '',
             valorMes,
             diasBase: (iBase >= 0 ? num(f[iBase]) : 0) || 30,
@@ -1307,9 +1458,19 @@ function importarExcel(file) {
       clientes.push({ id: nuevoId(), nombre: cliente, rut: '', direccion: '', email: '', tel: '', valorViaje: vv ? vv.valorViaje : 0, tarifa: 0 });
     }
 
-    // Situar el filtro en el mes de lo importado.
-    const primera = aInsertar.map(n => n.fecha).sort()[0];
-    if (primera && !$('filtroTodo').checked) $('filtroMes').value = primera.slice(0, 7);
+    // Ajustar el período para que cubra exactamente lo importado, aunque
+    // cruce de un mes a otro (el arriendo suele hacerlo).
+    const fechas = aInsertar.map(n => n.fecha).sort();
+    const primera = fechas[0], ultima = fechas[fechas.length - 1];
+    if (primera && modoPeriodo() !== 'todo') {
+      if (primera.slice(0, 7) === ultima.slice(0, 7)) {
+        $('filtroModo').value = 'mes';
+        $('filtroMes').value = primera.slice(0, 7);
+        aplicarModoPeriodo();
+      } else {
+        fijarRango(primera, ultima, '');
+      }
+    }
 
     save();
     limpiarForm();
@@ -1354,6 +1515,7 @@ function generarPDF() {
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit: 'pt', format: 'a4', orientation: 'landscape' });
   const W = doc.internal.pageSize.getWidth();
+  const H = doc.internal.pageSize.getHeight();
   const M = 36;
   const ink = [16, 32, 46];
   const accent = [12, 124, 100];
@@ -1361,12 +1523,15 @@ function generarPDF() {
 
   const folio = (emisor.folioPrefijo || '') + String(emisor.folioNum || 1).padStart(4, '0');
   const periodoTxt = periodoTexto();
+  const detallePeriodo = periodoDetalle();
   const nombreCliente = clienteDelReporte(lista);
   const cliente = buscarCliente(nombreCliente);
   const hayIva = pctIva() > 0;
   const variosClientes = !nombreCliente;
+  const secciones = porSecciones(lista);
+  const dosSecciones = secciones.arriendo.length > 0 && secciones.movimientos.length > 0;
 
-  // --- Encabezado ---
+  // ---------------------------------------------------------------- encabezado
   doc.setFillColor(...ink);
   doc.rect(0, 0, W, 92, 'F');
   doc.setFillColor(...accent);
@@ -1389,17 +1554,18 @@ function generarPDF() {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
   doc.setTextColor(255, 255, 255);
-  doc.text('REPORTE DE MOVIMIENTOS', W - M, 32, { align: 'right' });
+  doc.text('REPORTE DE MOVIMIENTOS', W - M, 30, { align: 'right' });
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
   doc.setTextColor(205, 214, 211);
   const cab = ['Documento ' + folio, 'Período: ' + periodoTxt];
-  const rango = rangoReportes(lista);
+  if (detallePeriodo) cab.push(detallePeriodo);
+  const rango = rangoReportes(secciones.movimientos);
   if (rango) cab.push('Reportes N° ' + rango);
   cab.push('Emitido: ' + fmtFecha(hoyISO()));
-  cab.forEach((t, i) => doc.text(t, W - M, 46 + i * 12, { align: 'right' }));
+  cab.forEach((t, i) => doc.text(t, W - M, 44 + i * 11.5, { align: 'right' }));
 
-  // --- Facturar a ---
+  // ------------------------------------------------------------- facturar a
   let y = 118;
   if (nombreCliente) {
     doc.setFont('helvetica', 'bold');
@@ -1421,82 +1587,201 @@ function generarPDF() {
       [cliente.email, cliente.tel].filter(Boolean).join('  ·  '),
     ].filter(Boolean) : [];
     lineas.forEach((t, i) => doc.text(t, M, y + 29 + i * 12));
-    y += 29 + lineas.length * 12 + 10;
+    y += 29 + lineas.length * 12 + 12;
   }
 
-  // --- Tabla (refleja las columnas de la planilla) ---
-  const head = ['Fecha', 'N° Rep.'];
-  if (variosClientes) head.push('Cliente');
-  head.push('Observaciones', 'Solicitante', 'Cant.', 'Valor unit.', 'Neto');
-  if (hayIva) head.push(emisor.ivaNombre || 'IVA', 'Total c/IVA');
-
-  const body = lista.slice().reverse().map(a => {
-    const fila = [fmtFecha(a.fecha), a.reporte || '—'];
-    if (variosClientes) fila.push(a.cliente);
-    fila.push(
-      a.descripcion,
-      a.solicitante || '—',
-      cantidadTexto(a),
-      a.tipo === 'fijo' ? '—' : fmtMoney(valorUnitario(a)),
-      fmtMoney(netoActividad(a)),
-    );
-    if (hayIva) fila.push(fmtMoney(ivaActividad(a)), fmtMoney(totalActividad(a)));
-    return fila;
-  });
-
-  const t = calcularTotales(lista);
-  const resumenCant = [
-    t.viajes ? `${fmtNum(t.viajes, 0)} viajes` : '',
-    t.horas ? `${fmtNum(t.horas)} h` : '',
-    t.dias ? `${fmtNum(t.dias, 0)} días` : '',
-  ].filter(Boolean).join(' · ') || '—';
-
-  // Columnas antes de "Cant.": Fecha, N°, [Cliente], Observaciones, Solicitante
-  const colsAntes = variosClientes ? 5 : 4;
-  const filaFoot = [
-    { content: 'TOTALES DEL PERÍODO', colSpan: colsAntes, styles: { halign: 'left', fontStyle: 'bold' } },
-    { content: resumenCant, styles: { halign: 'right', fontStyle: 'bold' } },
-    { content: '', styles: { halign: 'right' } },
-    { content: fmtMoney(t.neto), styles: { halign: 'right', fontStyle: 'bold' } },
-  ];
-  if (hayIva) {
-    filaFoot.push({ content: fmtMoney(t.impuesto), styles: { halign: 'right', fontStyle: 'bold' } });
-    filaFoot.push({ content: fmtMoney(t.total), styles: { halign: 'right', fontStyle: 'bold', textColor: accent } });
-  }
-
-  const iObs = variosClientes ? 3 : 2;
-  const colStyles = {
-    0: { cellWidth: 52 },
-    1: { cellWidth: 42, halign: 'right' },
+  const estilosBase = {
+    font: 'helvetica', fontSize: 8, cellPadding: 4.5, textColor: ink,
+    lineColor: [225, 231, 230], lineWidth: 0.5, overflow: 'linebreak',
   };
-  if (variosClientes) colStyles[2] = { cellWidth: 88 };
-  colStyles[iObs] = { cellWidth: hayIva ? (variosClientes ? 150 : 205) : 265 };
-  colStyles[iObs + 1] = { cellWidth: 62 };
-  colStyles[iObs + 2] = { cellWidth: 44, halign: 'right' };
-  colStyles[iObs + 3] = { cellWidth: 62, halign: 'right', textColor: muted };
-  colStyles[iObs + 4] = { cellWidth: 68, halign: 'right', fontStyle: 'bold' };
-  if (hayIva) {
-    colStyles[iObs + 5] = { cellWidth: 58, halign: 'right', textColor: muted };
-    colStyles[iObs + 6] = { cellWidth: 70, halign: 'right', fontStyle: 'bold' };
+
+  /* Título de sección, dibujado justo encima de su tabla. */
+  const tituloSeccion = (texto, arriba) => {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(...accent);
+    doc.text(texto.toUpperCase(), M, arriba);
+    doc.setDrawColor(...accent);
+    doc.setLineWidth(1);
+    doc.line(M, arriba + 4, W - M, arriba + 4);
+    return arriba + 14;
+  };
+
+  /* ------------------------------------------------- sección: arriendo */
+  function tablaArriendo(grupo, startY) {
+    const head = ['Descripción'];
+    if (variosClientes) head.push('Cliente');
+    head.push('Desde', 'Valor mes', 'Días', 'Valor día', 'Neto');
+    if (hayIva) head.push(emisor.ivaNombre || 'IVA', 'Total c/IVA');
+
+    const body = grupo.slice().sort((a, b) => (a.fecha < b.fecha ? -1 : 1)).map(a => {
+      const fila = [a.descripcion];
+      if (variosClientes) fila.push(a.cliente);
+      fila.push(
+        fmtFecha(a.fecha),
+        fmtMoney(a.valorMes),
+        `${fmtNum(a.diasTrab, 0)} de ${fmtNum(a.diasBase, 0)}`,
+        fmtMoney(valorUnitario(a)),
+        fmtMoney(netoActividad(a)),
+      );
+      if (hayIva) fila.push(fmtMoney(ivaActividad(a)), fmtMoney(totalActividad(a)));
+      return fila;
+    });
+
+    const t = calcularTotales(grupo);
+    const colsAntes = variosClientes ? 4 : 3;   // hasta "Valor mes"
+    const foot = [
+      { content: 'Subtotal arriendo de equipos', colSpan: colsAntes, styles: { halign: 'left', fontStyle: 'bold' } },
+      { content: `${fmtNum(t.dias, 0)} días`, styles: { halign: 'right', fontStyle: 'bold' } },
+      { content: '', styles: { halign: 'right' } },
+      { content: fmtMoney(t.neto), styles: { halign: 'right', fontStyle: 'bold' } },
+    ];
+    if (hayIva) {
+      foot.push({ content: fmtMoney(t.impuesto), styles: { halign: 'right' } });
+      foot.push({ content: fmtMoney(t.total), styles: { halign: 'right', fontStyle: 'bold' } });
+    }
+
+    const i0 = variosClientes ? 1 : 0;
+    const cols = {};
+    cols[0] = { cellWidth: hayIva ? (variosClientes ? 180 : 250) : 300 };
+    if (variosClientes) cols[1] = { cellWidth: 88 };
+    cols[i0 + 1] = { cellWidth: 56 };
+    cols[i0 + 2] = { cellWidth: 74, halign: 'right' };
+    cols[i0 + 3] = { cellWidth: 62, halign: 'right' };
+    cols[i0 + 4] = { cellWidth: 64, halign: 'right', textColor: muted };
+    cols[i0 + 5] = { cellWidth: 70, halign: 'right', fontStyle: 'bold' };
+    if (hayIva) {
+      cols[i0 + 6] = { cellWidth: 58, halign: 'right', textColor: muted };
+      cols[i0 + 7] = { cellWidth: 70, halign: 'right', fontStyle: 'bold' };
+    }
+
+    doc.autoTable({
+      startY, head: [head], body, foot: [foot],
+      margin: { left: M, right: M, bottom: 52 },
+      styles: estilosBase,
+      headStyles: { fillColor: ink, textColor: 255, fontStyle: 'bold', fontSize: 8 },
+      alternateRowStyles: { fillColor: [244, 246, 245] },
+      footStyles: { fillColor: [237, 243, 241], fontSize: 8.5, textColor: ink },
+      columnStyles: cols,
+    });
+    return doc.lastAutoTable.finalY;
   }
 
-  doc.autoTable({
-    startY: y,
-    head: [head],
-    body,
-    foot: [filaFoot],
-    margin: { left: M, right: M, bottom: 52 },
-    styles: { font: 'helvetica', fontSize: 8, cellPadding: 4.5, textColor: ink, lineColor: [225, 231, 230], lineWidth: 0.5, overflow: 'linebreak' },
-    headStyles: { fillColor: ink, textColor: 255, fontStyle: 'bold', fontSize: 8 },
-    alternateRowStyles: { fillColor: [244, 246, 245] },
-    footStyles: { fillColor: [230, 242, 239], fontSize: 9, textColor: ink },
-    columnStyles: colStyles,
-  });
+  /* --------------------------------------------- sección: movimientos */
+  function tablaMovimientos(grupo, startY) {
+    const head = ['Fecha', 'N° Rep.'];
+    if (variosClientes) head.push('Cliente');
+    head.push('Observaciones', 'Solicitante', 'Cant.', 'Valor unit.', 'Neto');
+    if (hayIva) head.push(emisor.ivaNombre || 'IVA', 'Total c/IVA');
 
-  // --- Notas ---
+    const body = grupo.slice().reverse().map(a => {
+      const fila = [fmtFecha(a.fecha), a.reporte || '—'];
+      if (variosClientes) fila.push(a.cliente);
+      fila.push(
+        a.descripcion,
+        a.solicitante || '—',
+        cantidadTexto(a),
+        a.tipo === 'fijo' ? '—' : fmtMoney(valorUnitario(a)),
+        fmtMoney(netoActividad(a)),
+      );
+      if (hayIva) fila.push(fmtMoney(ivaActividad(a)), fmtMoney(totalActividad(a)));
+      return fila;
+    });
+
+    const t = calcularTotales(grupo);
+    const resumen = [
+      t.viajes ? `${fmtNum(t.viajes, 0)} viajes` : '',
+      t.horas ? `${fmtNum(t.horas)} h` : '',
+    ].filter(Boolean).join(' · ') || '—';
+
+    const colsAntes = variosClientes ? 5 : 4;   // hasta "Solicitante"
+    const foot = [
+      { content: 'Subtotal movimientos', colSpan: colsAntes, styles: { halign: 'left', fontStyle: 'bold' } },
+      { content: resumen, styles: { halign: 'right', fontStyle: 'bold' } },
+      { content: '', styles: { halign: 'right' } },
+      { content: fmtMoney(t.neto), styles: { halign: 'right', fontStyle: 'bold' } },
+    ];
+    if (hayIva) {
+      foot.push({ content: fmtMoney(t.impuesto), styles: { halign: 'right' } });
+      foot.push({ content: fmtMoney(t.total), styles: { halign: 'right', fontStyle: 'bold' } });
+    }
+
+    const iObs = variosClientes ? 3 : 2;
+    const cols = {
+      0: { cellWidth: 52 },
+      1: { cellWidth: 42, halign: 'right' },
+    };
+    if (variosClientes) cols[2] = { cellWidth: 88 };
+    cols[iObs] = { cellWidth: hayIva ? (variosClientes ? 150 : 205) : 265 };
+    cols[iObs + 1] = { cellWidth: 62 };
+    cols[iObs + 2] = { cellWidth: 44, halign: 'right' };
+    cols[iObs + 3] = { cellWidth: 62, halign: 'right', textColor: muted };
+    cols[iObs + 4] = { cellWidth: 68, halign: 'right', fontStyle: 'bold' };
+    if (hayIva) {
+      cols[iObs + 5] = { cellWidth: 58, halign: 'right', textColor: muted };
+      cols[iObs + 6] = { cellWidth: 70, halign: 'right', fontStyle: 'bold' };
+    }
+
+    doc.autoTable({
+      startY, head: [head], body, foot: [foot],
+      margin: { left: M, right: M, bottom: 52 },
+      styles: estilosBase,
+      headStyles: { fillColor: ink, textColor: 255, fontStyle: 'bold', fontSize: 8 },
+      alternateRowStyles: { fillColor: [244, 246, 245] },
+      footStyles: { fillColor: [237, 243, 241], fontSize: 8.5, textColor: ink },
+      columnStyles: cols,
+    });
+    return doc.lastAutoTable.finalY;
+  }
+
+  // El arriendo va arriba y los movimientos abajo.
+  if (secciones.arriendo.length) {
+    if (dosSecciones) y = tituloSeccion('Arriendo de equipos', y + 4);
+    y = tablaArriendo(secciones.arriendo, y) + (dosSecciones ? 26 : 0);
+  }
+  if (secciones.movimientos.length) {
+    if (dosSecciones) {
+      if (y + 90 > H - 52) { doc.addPage(); y = 52; }
+      y = tituloSeccion('Movimientos', y);
+    }
+    y = tablaMovimientos(secciones.movimientos, y);
+  }
+
+  // ------------------------------------------------------- total general
+  const t = calcularTotales(lista);
+  if (dosSecciones) {
+    let by = y + 18;
+    const alto = hayIva ? 54 : 34;
+    if (by + alto > H - 52) { doc.addPage(); by = 52; }
+    const ancho = hayIva ? 260 : 220;
+    const x = W - M - ancho;
+
+    doc.setFillColor(...ink);
+    doc.rect(x, by, ancho, alto, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+
+    let ly = by + 15;
+    doc.text('Total neto del período', x + 12, ly);
+    doc.text(fmtMoney(t.neto), x + ancho - 12, ly, { align: 'right' });
+    if (hayIva) {
+      ly += 13;
+      doc.text(`${emisor.ivaNombre || 'IVA'} ${fmtNum(t.pct, 1)}%`, x + 12, ly);
+      doc.text(fmtMoney(t.impuesto), x + ancho - 12, ly, { align: 'right' });
+    }
+    ly += 16;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.text('TOTAL A FACTURAR', x + 12, ly);
+    doc.setTextColor(230, 242, 239);
+    doc.text(fmtMoney(t.total), x + ancho - 12, ly, { align: 'right' });
+    y = by + alto;
+  }
+
+  // -------------------------------------------------------------- notas
   if (emisor.notas) {
-    const H = doc.internal.pageSize.getHeight();
-    let ny = doc.lastAutoTable.finalY + 20;
+    let ny = y + 22;
     const notas = doc.splitTextToSize(emisor.notas, W - M * 2);
     if (ny + notas.length * 11 > H - 52) { doc.addPage(); ny = 52; }
     doc.setFont('helvetica', 'bold');
@@ -1509,11 +1794,10 @@ function generarPDF() {
     doc.text(notas, M, ny + 13);
   }
 
-  // --- Pie ---
+  // ---------------------------------------------------------------- pie
   const pages = doc.internal.getNumberOfPages();
   for (let i = 1; i <= pages; i++) {
     doc.setPage(i);
-    const H = doc.internal.pageSize.getHeight();
     doc.setFontSize(8);
     doc.setTextColor(...muted);
     doc.text(`Documento generado para adjuntar a factura · ${folio}`, M, H - 20);
@@ -1526,6 +1810,94 @@ function generarPDF() {
 
   emisor.folioNum = (Number(emisor.folioNum) || 1) + 1;
   save();
+}
+
+/* =========================================================================
+   9b. ENLACE PARA EL PORTAL DEL CLIENTE
+   El reporte viaja completo dentro del propio enlace (en el fragmento #,
+   que el navegador nunca envía al servidor). Así el cliente lo revisa sin
+   que exista todavía un backend.
+   ========================================================================= */
+function b64urlEncode(txt) {
+  const bytes = new TextEncoder().encode(txt);
+  let bin = '';
+  bytes.forEach(b => { bin += String.fromCharCode(b); });
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+/* Payload compacto: claves cortas para que el enlace no se dispare. */
+function datosPortal(lista) {
+  const nombreCliente = clienteDelReporte(lista);
+  const cli = buscarCliente(nombreCliente);
+  const sec = porSecciones(lista);
+  const linea = (a) => {
+    const o = { t: a.tipo, f: a.fecha, d: a.descripcion };
+    if (a.reporte) o.r = a.reporte;
+    if (a.solicitante) o.s = a.solicitante;
+    if (a.categoria) o.g = a.categoria;
+    if (a.tipo === 'viajes') { o.c = a.cantidad; o.v = a.valorViaje; }
+    else if (a.tipo === 'arriendo') { o.vm = a.valorMes; o.db = a.diasBase; o.dt = a.diasTrab; }
+    else if (a.tipo === 'horas') { o.h = a.horas; o.tf = a.tarifa; }
+    else { o.mo = a.monto; }
+    return o;
+  };
+  return {
+    v: 1,
+    fo: (emisor.folioPrefijo || '') + String(emisor.folioNum || 1).padStart(4, '0'),
+    pe: periodoTexto(),
+    pd: periodoDetalle(),
+    em: hoyISO(),
+    mo: emisor.moneda || 'CLP',
+    iv: pctIva(),
+    ivn: emisor.ivaNombre || 'IVA',
+    nt: emisor.notas || '',
+    e: { n: emisor.nombre, r: emisor.rut, ru: emisor.rubro, m: emisor.email, t: emisor.tel },
+    c: cli
+      ? { n: cli.nombre, r: cli.rut, d: cli.direccion, m: cli.email, t: cli.tel }
+      : { n: nombreCliente || '', r: '', d: '', m: '', t: '' },
+    a: sec.arriendo.slice().sort((x, y) => (x.fecha < y.fecha ? -1 : 1)).map(linea),
+    l: sec.movimientos.slice().reverse().map(linea),
+  };
+}
+
+function enlacePortal(lista) {
+  let base = (emisor.urlPortal || '').trim();
+  if (!base) {
+    // Si la app se sirve por http(s), el portal vive junto a ella.
+    base = location.protocol.startsWith('http')
+      ? location.href.replace(/[^/]*(\?.*)?(#.*)?$/, '') + 'portal.html'
+      : '';
+  }
+  if (!base) return '';
+  return base.split('#')[0] + '#d=' + b64urlEncode(JSON.stringify(datosPortal(lista)));
+}
+
+async function enviarAlCliente() {
+  const lista = actividadesFiltradas();
+  if (!lista.length) { alert('No hay movimientos en el período seleccionado.'); return; }
+  if (!clienteDelReporte(lista)) {
+    alert('El período mezcla varios clientes.\n\nFiltra por un cliente antes de enviar el enlace de revisión.');
+    return;
+  }
+  const url = enlacePortal(lista);
+  if (!url) {
+    alert('Falta la dirección del portal.\n\nCárgala en "Datos del emisor" → "Dirección del portal del cliente".');
+    return;
+  }
+  if (url.length > 30000) {
+    alert('El período tiene demasiadas líneas para enviarlo por enlace.\n\nAcorta el rango de fechas o envía el PDF.');
+    return;
+  }
+
+  let copiado = false;
+  try { await navigator.clipboard.writeText(url); copiado = true; } catch (e) { copiado = false; }
+
+  const t = calcularTotales(lista);
+  const msg = (copiado ? 'Enlace copiado al portapapeles.' : 'Enlace generado (cópialo desde la barra de direcciones).')
+    + `\n\nCliente: ${clienteDelReporte(lista)}\nPeríodo: ${periodoTexto()}\nLíneas: ${lista.length}\nTotal: ${fmtMoney(t.total)}`
+    + '\n\nEnvíaselo al cliente para que revise y emita la OC.';
+  alert(msg);
+  if (!copiado) window.open(url, '_blank');
 }
 
 /* =========================================================================
@@ -1543,10 +1915,16 @@ function exportarCSV() {
   const n = (v) => String(Number(v) || 0).replace('.', ',');
   const TIPOS = { viajes: 'Por viajes', arriendo: 'Arriendo', horas: 'Por horas', fijo: 'Precio fijo' };
 
-  const cabecera = ['Fecha','N° Reporte','Cliente','RUT cliente','Observaciones','Solicitante','Categoría','Tipo','Cantidad','Valor unitario','Neto','IVA','Total c/IVA'];
-  const filas = lista.slice().reverse().map(a => {
+  const cabecera = ['Sección','Fecha','N° Reporte','Cliente','RUT cliente','Observaciones','Solicitante','Categoría','Tipo','Cantidad','Valor unitario','Neto','IVA','Total c/IVA'];
+  const sec = porSecciones(lista);
+  const ordenada = [
+    ...sec.arriendo.slice().sort((a, b) => (a.fecha < b.fecha ? -1 : 1)),
+    ...sec.movimientos.slice().reverse(),
+  ];
+  const filas = ordenada.map(a => {
     const c = buscarCliente(a.cliente);
     return [
+      a.tipo === 'arriendo' ? 'Arriendo de equipos' : 'Movimientos',
       a.fecha, a.reporte || '', a.cliente, c ? (c.rut || '') : '',
       a.descripcion, a.solicitante || '', a.categoria || '',
       TIPOS[a.tipo] || a.tipo,
@@ -1559,10 +1937,18 @@ function exportarCSV() {
   });
 
   const t = calcularTotales(lista);
-  const totales = [
-    '',
-    ['TOTALES PERÍODO','','','','','','','', n(t.viajes), '', n(Math.round(t.neto)), n(Math.round(t.impuesto)), n(Math.round(t.total))].map(esc).join(sep),
-  ];
+  const sub = (titulo, grupo) => {
+    const g = calcularTotales(grupo);
+    return [titulo, '', '', '', '', '', '', '', '', g.viajes ? n(g.viajes) : n(g.dias), '',
+      n(Math.round(g.neto)), n(Math.round(g.impuesto)), n(Math.round(g.total))].map(esc).join(sep);
+  };
+  const totales = [''];
+  if (sec.arriendo.length && sec.movimientos.length) {
+    totales.push(sub('SUBTOTAL ARRIENDO', sec.arriendo));
+    totales.push(sub('SUBTOTAL MOVIMIENTOS', sec.movimientos));
+  }
+  totales.push(['TOTAL PERÍODO','','','','','','','','', n(t.viajes), '',
+    n(Math.round(t.neto)), n(Math.round(t.impuesto)), n(Math.round(t.total))].map(esc).join(sep));
 
   const csv = '﻿' + [cabecera.map(esc).join(sep), ...filas, ...totales].join('\r\n');
   descargarArchivo(`reporte-${slug(periodoTexto())}.csv`, csv, 'text/csv;charset=utf-8');
@@ -1618,7 +2004,7 @@ function importarRespaldo(file) {
    11. DATOS DE EJEMPLO (estructura real de la planilla)
    ========================================================================= */
 function cargarEjemplo() {
-  const mes = $('filtroTodo').checked ? mesActual() : mesFiltro();
+  const mes = modoPeriodo() === 'todo' ? mesActual() : mesReferencia();
   const dia = (d) => `${mes}-${String(d).padStart(2, '0')}`;
   const CLIENTE = 'Cliente Demo S.A.';
   const VALOR = 20000;
@@ -1696,6 +2082,7 @@ function abrirConfig() {
   $('cfgIva').value = emisor.iva ?? 19;
   $('cfgFolioPref').value = emisor.folioPrefijo || '';
   $('cfgFolioNum').value = emisor.folioNum || 1;
+  $('cfgUrlPortal').value = emisor.urlPortal || '';
   $('cfgNotas').value = emisor.notas || '';
   abrirModal('modalConfig');
   $('cfgNombre').focus();
@@ -1719,6 +2106,7 @@ function guardarConfig() {
     folioPrefijo: $('cfgFolioPref').value.trim(),
     folioNum: Math.max(1, Number($('cfgFolioNum').value) || 1),
     notas: $('cfgNotas').value.trim(),
+    urlPortal: $('cfgUrlPortal').value.trim(),
   };
   save();
   cerrarModal('modalConfig');
@@ -1748,7 +2136,12 @@ function initBadge() {
 }
 
 function init() {
-  $('filtroMes').value = mesActual();
+  const mes = mesActual();
+  const ultimo = new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0)).getUTCDate();
+  $('filtroMes').value = mes;
+  $('filtroDesde').value = mes + '-01';
+  $('filtroHasta').value = mes + '-' + String(ultimo).padStart(2, '0');
+  aplicarModoPeriodo();
   limpiarForm();
   initBadge();
   renderClientes();
@@ -1765,13 +2158,17 @@ function init() {
   $('fCliente').addEventListener('change', autocompletarValores);
   $('fCliente').addEventListener('blur', autocompletarValores);
 
+  $('filtroModo').addEventListener('change', () => { aplicarModoPeriodo(); render(); });
   $('filtroMes').addEventListener('change', render);
+  $('filtroDesde').addEventListener('change', render);
+  $('filtroHasta').addEventListener('change', render);
+  $('filtroEtiqueta').addEventListener('input', render);
   $('filtroCliente').addEventListener('change', render);
   $('filtroSolicitante').addEventListener('change', render);
-  $('filtroTodo').addEventListener('change', () => { $('filtroMes').disabled = $('filtroTodo').checked; render(); });
 
   $('btnPDF').addEventListener('click', generarPDF);
   $('btnCSV').addEventListener('click', exportarCSV);
+  $('btnPortal').addEventListener('click', enviarAlCliente);
   $('btnExport').addEventListener('click', exportarRespaldo);
   $('btnImport').addEventListener('click', () => $('fileImport').click());
   $('fileImport').addEventListener('change', (e) => {
