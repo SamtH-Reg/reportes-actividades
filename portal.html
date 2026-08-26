@@ -215,7 +215,9 @@ function escapeHtml(s) {
 function neto(l) {
   switch (l.t) {
     case 'viajes':   return (Number(l.c) || 0) * (Number(l.v) || 0);
-    case 'arriendo': return (Number(l.db) || 0) ? (Number(l.vm) || 0) / Number(l.db) * (Number(l.dt) || 0) : 0;
+    case 'arriendo': return l.am === 'dia'
+      ? (Number(l.vd) || 0) * (Number(l.dt) || 0)
+      : ((Number(l.db) || 0) ? (Number(l.vm) || 0) / Number(l.db) * (Number(l.dt) || 0) : 0);
     case 'horas':    return (Number(l.h) || 0) * (Number(l.tf) || 0);
     default:         return Number(l.mo) || 0;
   }
@@ -227,7 +229,7 @@ function total(l) { return neto(l) + iva(l); }
 function valorUnit(l) {
   switch (l.t) {
     case 'viajes':   return Number(l.v) || 0;
-    case 'arriendo': return (Number(l.vm) || 0) / (Number(l.db) || 1);
+    case 'arriendo': return l.am === 'dia' ? (Number(l.vd) || 0) : (Number(l.vm) || 0) / (Number(l.db) || 1);
     case 'horas':    return Number(l.tf) || 0;
     default:         return Number(l.mo) || 0;
   }
@@ -235,7 +237,7 @@ function valorUnit(l) {
 function cantidad(l) {
   switch (l.t) {
     case 'viajes':   return fmtNum(l.c, 0);
-    case 'arriendo': return `${fmtNum(l.dt, 0)}/${fmtNum(l.db, 0)} d`;
+    case 'arriendo': return l.am === 'dia' ? `${fmtNum(l.dt, 0)} d` : `${fmtNum(l.dt, 0)}/${fmtNum(l.db, 0)} d`;
     case 'horas':    return `${fmtNum(l.h)} h`;
     default:         return '1';
   }
@@ -271,8 +273,8 @@ function seccionHTML(titulo, lineas, esArriendo) {
       ? [
           `<td class="px-4 py-3">${escapeHtml(l.d)}</td>`,
           `<td class="px-3 py-3 num text-muted whitespace-nowrap">${fmtFecha(l.f)}</td>`,
-          `<td class="px-3 py-3 num text-right whitespace-nowrap">${fmtMoney(l.vm)}</td>`,
-          `<td class="px-3 py-3 num text-right whitespace-nowrap">${fmtNum(l.dt, 0)} de ${fmtNum(l.db, 0)}</td>`,
+          `<td class="px-3 py-3 num text-right whitespace-nowrap">${l.am === 'dia' ? '—' : fmtMoney(l.vm)}</td>`,
+          `<td class="px-3 py-3 num text-right whitespace-nowrap">${l.am === 'dia' ? fmtNum(l.dt, 0) : fmtNum(l.dt, 0) + ' de ' + fmtNum(l.db, 0)}</td>`,
           `<td class="px-3 py-3 num text-right text-muted whitespace-nowrap">${fmtMoney(valorUnit(l))}</td>`,
           `<td class="px-3 py-3 num text-right font-semibold whitespace-nowrap">${fmtMoney(neto(l))}</td>`,
         ]
@@ -495,7 +497,7 @@ function generarPDF() {
 
     const body = lineas.map(l => {
       const fila = esArriendo
-        ? [l.d, fmtFecha(l.f), fmtMoney(l.vm), `${fmtNum(l.dt, 0)} de ${fmtNum(l.db, 0)}`, fmtMoney(valorUnit(l)), fmtMoney(neto(l))]
+        ? [l.d, fmtFecha(l.f), l.am === 'dia' ? '—' : fmtMoney(l.vm), l.am === 'dia' ? fmtNum(l.dt, 0) : fmtNum(l.dt, 0) + ' de ' + fmtNum(l.db, 0), fmtMoney(valorUnit(l)), fmtMoney(neto(l))]
         : [fmtFecha(l.f), l.r || '—', l.d, l.s || '—', cantidad(l), fmtMoney(valorUnit(l)), fmtMoney(neto(l))];
       if (hayIva) fila.push(fmtMoney(iva(l)), fmtMoney(total(l)));
       return fila;
