@@ -1,0 +1,21 @@
+# Planillas y respaldos con datos reales: no deben subirse al repositorio
+*.xlsx
+*.xls
+*.csv
+respaldo-*.json
+reporte-*.pdf
+
+# Sistema operativo
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Editores
+.vscode/
+.idea/
+*.swp
+
+# Dependencias (por si más adelante hay backend)
+node_modules/
+.env
+.env.local

@@ -1,0 +1,1830 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Reportes de Movimientos · Facturación</title>
+
+<!-- Tailwind (CDN) -->
+<script src="https://cdn.tailwindcss.com"></script>
+<!-- jsPDF + AutoTable (CDN) para generar el PDF del lado del cliente -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<!-- SheetJS (CDN) para importar las planillas de Excel -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<!-- Tipografías -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          ink:    '#10202E',
+          inksoft:'#1E3243',
+          accent: '#0C7C64',
+          accentsoft: '#E6F2EF',
+          paper:  '#F4F6F5',
+          line:   '#E1E7E6',
+          muted:  '#647079',
+          danger: '#C0492F',
+        },
+        fontFamily: {
+          sans: ['Inter', 'system-ui', 'sans-serif'],
+          display: ['Fraunces', 'Georgia', 'serif'],
+        },
+      },
+    },
+  };
+</script>
+
+<style>
+  body { background: #F4F6F5; }
+  body.modal-open { overflow: hidden; }
+  .num { font-variant-numeric: tabular-nums; }
+  input:focus, select:focus, textarea:focus { outline: none; }
+  .tbl-wrap::-webkit-scrollbar { height: 8px; }
+  .tbl-wrap::-webkit-scrollbar-thumb { background: #cdd6d3; border-radius: 8px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+
+<body class="font-sans text-ink antialiased">
+
+  <!-- ====================== BARRA SUPERIOR ====================== -->
+  <header class="border-b border-line bg-white/80 backdrop-blur sticky top-0 z-20">
+    <div class="max-w-7xl mx-auto px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-ink flex items-center justify-center">
+          <span class="font-display text-white text-lg leading-none">R</span>
+        </div>
+        <div class="leading-tight">
+          <div class="font-display text-[17px] text-ink">Reportes de Movimientos</div>
+          <div id="subEmisor" class="text-[11px] text-muted -mt-0.5">Registro y facturación</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="storeBadge" class="hidden sm:inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-full border"></span>
+        <button id="btnClientes" class="text-sm font-medium px-3.5 py-2 rounded-lg border border-line hover:border-ink hover:bg-paper transition">
+          Clientes
+        </button>
+        <button id="btnConfig" class="text-sm font-medium px-3.5 py-2 rounded-lg border border-line hover:border-ink hover:bg-paper transition">
+          Datos del emisor
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-5 py-6">
+
+    <!-- ====================== FILA: FORMULARIO + RESUMEN ====================== -->
+    <div class="grid lg:grid-cols-[1fr_320px] gap-5 items-start">
+
+      <!-- Formulario de registro -->
+      <section class="bg-white rounded-2xl border border-line p-5 sm:p-6">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="font-display text-lg text-ink" id="formTitle">Registrar movimiento</h2>
+          <button type="button" id="btnCancelEdit" class="hidden text-xs text-muted hover:text-danger">Cancelar edición</button>
+        </div>
+
+        <form id="formAct" novalidate>
+        <div class="grid sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-medium text-muted mb-1" for="fCliente">Cliente</label>
+            <input id="fCliente" list="clientesList" type="text" placeholder="Nombre del cliente" autocomplete="off"
+                   class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent bg-white text-sm" />
+            <datalist id="clientesList"></datalist>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-muted mb-1" for="fFecha">Fecha</label>
+            <input id="fFecha" type="date"
+                   class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent bg-white text-sm num" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-muted mb-1" for="fReporte">N° de reporte</label>
+            <input id="fReporte" type="text" inputmode="numeric" placeholder="Ej: 1846" autocomplete="off"
+                   class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent bg-white text-sm num" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-muted mb-1" for="fSolicitante">Solicitante</label>
+            <input id="fSolicitante" list="solicitantesList" type="text" placeholder="Quién pidió el movimiento" autocomplete="off"
+                   class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent bg-white text-sm" />
+            <datalist id="solicitantesList"></datalist>
+          </div>
+
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-medium text-muted mb-1" for="fDescripcion">Observaciones</label>
+            <textarea id="fDescripcion" rows="2" placeholder="Ej: movimiento de contenedor vacío hacia el muelle para descarga"
+                      class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent bg-white text-sm resize-y"></textarea>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-muted mb-1" for="fCategoria">Categoría <span class="text-muted/60">(opcional)</span></label>
+            <input id="fCategoria" list="categoriasList" type="text" placeholder="Ej: Movimiento interno" autocomplete="off"
+                   class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent bg-white text-sm" />
+            <datalist id="categoriasList">
+              <option value="Movimiento interno"></option>
+              <option value="Movimiento a muelle"></option>
+              <option value="Contenedor vacío"></option>
+              <option value="Cambio de chasis"></option>
+              <option value="Arriendo de equipo"></option>
+            </datalist>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-muted mb-1">Tipo de cobro</label>
+            <div class="grid grid-cols-2 gap-1.5 text-sm">
+              <button type="button" data-tipo="viajes"   class="tipo-btn py-2.5 rounded-lg border border-line font-medium transition">Por viajes</button>
+              <button type="button" data-tipo="arriendo" class="tipo-btn py-2.5 rounded-lg border border-line font-medium transition">Arriendo</button>
+              <button type="button" data-tipo="horas"    class="tipo-btn py-2.5 rounded-lg border border-line font-medium transition">Por horas</button>
+              <button type="button" data-tipo="fijo"     class="tipo-btn py-2.5 rounded-lg border border-line font-medium transition">Precio fijo</button>
+            </div>
+          </div>
+
+          <!-- Campos: por viajes -->
+          <div id="grpViajes" class="sm:col-span-2 grid grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-medium text-muted mb-1" for="fCantidad">Cantidad de viajes</label>
+              <input id="fCantidad" type="number" min="0" step="1" placeholder="0"
+                     class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent bg-white text-sm num" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-muted mb-1" for="fValorViaje">Costo por viaje</label>
+              <input id="fValorViaje" type="number" min="0" step="1" placeholder="0"
+                     class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent bg-white text-sm num" />
+              <p id="hintViaje" class="hidden text-[11px] text-accent mt-1"></p>
+            </div>
+          </div>
+
+          <!-- Campos: arriendo proporcional -->
+          <div id="grpArriendo" class="sm:col-span-2 hidden grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-medium text-muted mb-1" for="fValorMes">Valor mes</label>
+              <input id="fValorMes" type="number" min="0" step="1" placeholder="0"
+                     class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent bg-white text-sm num" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-muted mb-1" for="fDiasBase">Días del mes</label>
+              <input id="fDiasBase" type="number" min="1" step="1" placeholder="30"
+                     class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent bg-white text-sm num" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-muted mb-1" for="fDiasTrab">Días trabajados</label>
+              <input id="fDiasTrab" type="number" min="0" step="1" placeholder="0"
+                     class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent bg-white text-sm num" />
+            </div>
+            <p id="hintArriendo" class="col-span-3 text-[11px] text-muted -mt-2">El valor por día se calcula como valor mes ÷ días del mes, sin redondear (igual que la planilla).</p>
+          </div>
+
+          <!-- Campos: por horas -->
+          <div id="grpHoras" class="sm:col-span-2 hidden grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-medium text-muted mb-1" for="fHoras">Horas trabajadas</label>
+              <input id="fHoras" type="number" min="0" step="0.25" placeholder="0"
+                     class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent bg-white text-sm num" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-muted mb-1" for="fTarifa">Valor por hora</label>
+              <input id="fTarifa" type="number" min="0" step="1" placeholder="0"
+                     class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent bg-white text-sm num" />
+              <p id="hintTarifa" class="hidden text-[11px] text-accent mt-1"></p>
+            </div>
+          </div>
+
+          <!-- Campos: precio fijo -->
+          <div id="grpFijo" class="sm:col-span-2 hidden">
+            <label class="block text-xs font-medium text-muted mb-1" for="fMonto">Monto neto</label>
+            <input id="fMonto" type="number" min="0" step="1" placeholder="0"
+                   class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent bg-white text-sm num" />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 mt-5">
+          <div class="text-sm text-muted">
+            Neto: <span id="preview" class="font-semibold text-ink num">—</span>
+            <span id="previewIva" class="hidden"> · Con <span id="previewIvaLabel">IVA</span>: <span id="previewTotal" class="font-semibold text-ink num">—</span></span>
+          </div>
+          <button type="submit" id="btnGuardar" class="bg-accent text-white text-sm font-semibold px-5 py-2.5 rounded-lg hover:bg-[#0a6a55] transition">
+            Agregar movimiento
+          </button>
+        </div>
+        </form>
+      </section>
+
+      <!-- Resumen del período -->
+      <aside class="bg-ink text-white rounded-2xl p-5 sm:p-6 lg:sticky lg:top-20">
+        <div class="text-[11px] uppercase tracking-wider text-white/50 mb-1">Totales del período</div>
+        <div id="sumPeriodo" class="font-display text-xl mb-5">—</div>
+
+        <div class="space-y-4">
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <div class="text-[11px] text-white/50">Reportes</div>
+              <div id="sumCount" class="text-2xl font-semibold num">0</div>
+            </div>
+            <div>
+              <div class="text-[11px] text-white/50">Viajes</div>
+              <div id="sumViajes" class="text-2xl font-semibold num">0</div>
+            </div>
+          </div>
+          <div id="rowHoras" class="hidden">
+            <div class="text-[11px] text-white/50">Horas facturables</div>
+            <div id="sumHoras" class="text-xl font-semibold num">0</div>
+          </div>
+
+          <div class="pt-4 border-t border-white/15 space-y-1.5">
+            <div class="flex items-baseline justify-between text-sm">
+              <span class="text-white/50">Total neto</span>
+              <span id="sumSubtotal" class="num">—</span>
+            </div>
+            <div id="rowIva" class="hidden items-baseline justify-between text-sm">
+              <span id="sumIvaLabel" class="text-white/50">IVA</span>
+              <span id="sumIva" class="num">—</span>
+            </div>
+          </div>
+
+          <div class="pt-3 border-t border-white/15">
+            <div class="text-[11px] text-white/50">Total a facturar</div>
+            <div id="sumMonto" class="font-display text-3xl text-accentsoft num">—</div>
+          </div>
+        </div>
+
+        <button id="btnPDF" class="w-full mt-6 bg-white text-ink text-sm font-semibold py-3 rounded-lg hover:bg-accentsoft transition">
+          Descargar PDF del período
+        </button>
+        <button id="btnCSV" class="w-full mt-2 border border-white/20 text-white/80 text-sm font-medium py-2.5 rounded-lg hover:bg-white/10 transition">
+          Exportar CSV del período
+        </button>
+      </aside>
+    </div>
+
+    <!-- ====================== FILTROS + HISTORIAL ====================== -->
+    <section class="bg-white rounded-2xl border border-line mt-5 overflow-hidden">
+      <div class="flex flex-wrap items-end gap-3 p-5 border-b border-line">
+        <div>
+          <label class="block text-xs font-medium text-muted mb-1" for="filtroMes">Período</label>
+          <input id="filtroMes" type="month"
+                 class="px-3 py-2 rounded-lg border border-line focus:border-accent bg-white text-sm num" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-muted mb-1" for="filtroCliente">Cliente</label>
+          <select id="filtroCliente" class="px-3 py-2 rounded-lg border border-line focus:border-accent bg-white text-sm min-w-[160px]">
+            <option value="">Todos</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-muted mb-1" for="filtroSolicitante">Solicitante</label>
+          <select id="filtroSolicitante" class="px-3 py-2 rounded-lg border border-line focus:border-accent bg-white text-sm min-w-[140px]">
+            <option value="">Todos</option>
+          </select>
+        </div>
+        <label class="flex items-center gap-2 text-sm text-muted select-none cursor-pointer pb-2">
+          <input id="filtroTodo" type="checkbox" class="accent-accent w-4 h-4" />
+          Ver todo el historial
+        </label>
+
+        <div class="ml-auto flex flex-wrap items-center gap-2 pb-0.5">
+          <button id="btnExcel" class="text-xs font-medium text-accent hover:text-white hover:bg-accent px-3 py-2 rounded-lg border border-accent/40 transition">
+            Importar Excel
+          </button>
+          <input id="fileExcel" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
+          <button id="btnExport" class="text-xs text-muted hover:text-ink px-3 py-2 rounded-lg border border-line hover:border-ink transition">
+            Respaldar
+          </button>
+          <button id="btnImport" class="text-xs text-muted hover:text-ink px-3 py-2 rounded-lg border border-line hover:border-ink transition">
+            Restaurar
+          </button>
+          <input id="fileImport" type="file" accept="application/json,.json" class="hidden" />
+          <button id="btnDemo" class="text-xs text-muted hover:text-ink px-3 py-2 rounded-lg border border-line hover:border-ink transition">
+            Cargar ejemplo
+          </button>
+          <button id="btnLimpiar" class="text-xs text-danger/80 hover:text-danger px-3 py-2 rounded-lg border border-line hover:border-danger transition">
+            Borrar todo
+          </button>
+        </div>
+      </div>
+
+      <div class="tbl-wrap overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="text-left text-muted border-b border-line bg-paper/60">
+              <th class="px-5 py-3 font-medium">Fecha</th>
+              <th class="px-3 py-3 font-medium">N° Rep.</th>
+              <th class="px-3 py-3 font-medium">Cliente</th>
+              <th class="px-3 py-3 font-medium">Observaciones</th>
+              <th class="px-3 py-3 font-medium">Solicitante</th>
+              <th class="px-3 py-3 font-medium text-right">Detalle</th>
+              <th class="px-3 py-3 font-medium text-right">Neto</th>
+              <th class="px-3 py-3 font-medium text-right">Total c/IVA</th>
+              <th class="px-5 py-3 font-medium text-right"></th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+
+      <div id="emptyState" class="hidden text-center py-14 px-5">
+        <div class="font-display text-lg text-ink mb-1">Sin movimientos en este período</div>
+        <p class="text-sm text-muted">Registra el primero arriba, importa tu planilla de Excel, o carga un ejemplo para ver cómo queda el reporte.</p>
+      </div>
+    </section>
+
+    <p class="text-center text-[11px] text-muted mt-6">
+      Los datos se guardan localmente en tu navegador. El PDF se genera en tu equipo, sin enviar información a ningún servidor.<br />
+      Usa <strong>Respaldar</strong> de vez en cuando: si limpias los datos del navegador, el historial se pierde.
+    </p>
+  </main>
+
+  <!-- ====================== MODAL: DATOS DEL EMISOR ====================== -->
+  <div id="modalConfig" class="modal hidden fixed inset-0 z-30 bg-ink/40 backdrop-blur-sm items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl w-full max-w-md p-6 my-8">
+      <h3 class="font-display text-lg text-ink mb-1">Datos del emisor</h3>
+      <p class="text-xs text-muted mb-5">Estos datos aparecen en el encabezado del PDF que adjuntas a tus facturas.</p>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium text-muted mb-1" for="cfgNombre">Nombre o razón social</label>
+          <input id="cfgNombre" type="text" class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-muted mb-1" for="cfgRut">RUT / ID fiscal</label>
+            <input id="cfgRut" type="text" class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-muted mb-1" for="cfgRubro">Rubro / servicio</label>
+            <input id="cfgRubro" type="text" class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent text-sm" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-muted mb-1" for="cfgEmail">Correo</label>
+            <input id="cfgEmail" type="text" class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-muted mb-1" for="cfgTel">Teléfono</label>
+            <input id="cfgTel" type="text" class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent text-sm" />
+          </div>
+        </div>
+
+        <div class="pt-2 border-t border-line grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-muted mb-1" for="cfgMoneda">Moneda (código ISO)</label>
+            <input id="cfgMoneda" type="text" placeholder="CLP, USD, EUR…" class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent text-sm num" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-muted mb-1" for="cfgValorViaje">Costo por viaje por defecto</label>
+            <input id="cfgValorViaje" type="number" min="0" step="1" placeholder="0" class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent text-sm num" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-muted mb-1" for="cfgTarifa">Valor hora por defecto</label>
+            <input id="cfgTarifa" type="number" min="0" step="1" placeholder="0" class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent text-sm num" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-muted mb-1" for="cfgDiasBase">Días del mes (arriendo)</label>
+            <input id="cfgDiasBase" type="number" min="1" step="1" placeholder="30" class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent text-sm num" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-muted mb-1" for="cfgIvaNombre">Nombre del impuesto</label>
+            <input id="cfgIvaNombre" type="text" placeholder="IVA" class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-muted mb-1" for="cfgIva">Impuesto (%)</label>
+            <input id="cfgIva" type="number" min="0" max="100" step="0.1" placeholder="19" class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent text-sm num" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-muted mb-1" for="cfgFolioPref">Prefijo de folio</label>
+            <input id="cfgFolioPref" type="text" placeholder="RA-" class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-muted mb-1" for="cfgFolioNum">Próximo N° de documento</label>
+            <input id="cfgFolioNum" type="number" min="1" step="1" class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent text-sm num" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-muted mb-1" for="cfgNotas">Notas / condiciones de pago</label>
+          <textarea id="cfgNotas" rows="2" placeholder="Ej: Pago a 30 días. Transferencia a cuenta corriente…"
+                    class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent text-sm resize-y"></textarea>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 mt-6">
+        <button id="cfgCancel" class="text-sm px-4 py-2 rounded-lg border border-line hover:bg-paper">Cerrar</button>
+        <button id="cfgSave" class="text-sm font-semibold px-4 py-2 rounded-lg bg-accent text-white hover:bg-[#0a6a55]">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================== MODAL: CLIENTES ====================== -->
+  <div id="modalClientes" class="modal hidden fixed inset-0 z-30 bg-ink/40 backdrop-blur-sm items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl w-full max-w-2xl p-6 my-8">
+      <div class="flex items-center justify-between mb-1">
+        <h3 class="font-display text-lg text-ink">Clientes</h3>
+        <button id="cliCancelEdit" class="hidden text-xs text-muted hover:text-danger">Cancelar edición</button>
+      </div>
+      <p class="text-xs text-muted mb-5">Guarda RUT y dirección de cada cliente: aparecen en el bloque «Facturar a» del PDF. El costo por viaje se autocompleta al registrar un movimiento.</p>
+
+      <div class="grid sm:grid-cols-2 gap-3 bg-paper/60 border border-line rounded-xl p-4">
+        <div class="sm:col-span-2">
+          <label class="block text-xs font-medium text-muted mb-1" for="cliNombre">Nombre o razón social</label>
+          <input id="cliNombre" type="text" class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent bg-white text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-muted mb-1" for="cliRut">RUT / ID fiscal</label>
+          <input id="cliRut" type="text" class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent bg-white text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-muted mb-1" for="cliValorViaje">Costo por viaje</label>
+          <input id="cliValorViaje" type="number" min="0" step="1" placeholder="0" class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent bg-white text-sm num" />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-xs font-medium text-muted mb-1" for="cliDireccion">Dirección</label>
+          <input id="cliDireccion" type="text" class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent bg-white text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-muted mb-1" for="cliEmail">Correo</label>
+          <input id="cliEmail" type="text" class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent bg-white text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-muted mb-1" for="cliTel">Teléfono</label>
+          <input id="cliTel" type="text" class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent bg-white text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-muted mb-1" for="cliTarifa">Valor hora</label>
+          <input id="cliTarifa" type="number" min="0" step="1" placeholder="0" class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent bg-white text-sm num" />
+        </div>
+        <div class="flex items-end justify-end">
+          <button id="cliSave" class="text-sm font-semibold px-4 py-2 rounded-lg bg-accent text-white hover:bg-[#0a6a55]">Guardar cliente</button>
+        </div>
+      </div>
+
+      <div class="mt-5 max-h-[38vh] overflow-y-auto border border-line rounded-xl">
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="text-left text-muted border-b border-line bg-paper/60">
+              <th class="px-4 py-2.5 font-medium">Cliente</th>
+              <th class="px-4 py-2.5 font-medium">RUT</th>
+              <th class="px-4 py-2.5 font-medium text-right">Costo viaje</th>
+              <th class="px-4 py-2.5 font-medium text-right"></th>
+            </tr>
+          </thead>
+          <tbody id="cliTbody"></tbody>
+        </table>
+        <div id="cliEmpty" class="hidden text-center text-sm text-muted py-8 px-4">
+          Aún no has guardado clientes.
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 mt-6">
+        <button id="cliCerrar" class="text-sm px-4 py-2 rounded-lg border border-line hover:bg-paper">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* =========================================================================
+   1. ALMACENAMIENTO
+   ========================================================================= */
+const store = (() => {
+  let mem = {};
+  let persistent = false;
+  try {
+    const k = '__probe__';
+    window.localStorage.setItem(k, '1');
+    window.localStorage.removeItem(k);
+    persistent = true;
+  } catch (e) { persistent = false; }
+  return {
+    persistent,
+    get(key) {
+      if (persistent) { try { return window.localStorage.getItem(key); } catch (e) {} }
+      return key in mem ? mem[key] : null;
+    },
+    set(key, val) {
+      if (persistent) { try { window.localStorage.setItem(key, val); return; } catch (e) {} }
+      mem[key] = val;
+    },
+  };
+})();
+
+const KEY_ACT = 'ra_actividades';
+const KEY_CFG = 'ra_emisor';
+const KEY_CLI = 'ra_clientes';
+
+const EMISOR_DEFAULT = {
+  nombre: 'Tu nombre o empresa',
+  rut: '', rubro: '', email: '', tel: '',
+  moneda: 'CLP',
+  valorViaje: 0,
+  tarifa: 0,
+  diasBase: 30,
+  iva: 19,
+  ivaNombre: 'IVA',
+  folioPrefijo: 'RA-',
+  folioNum: 1,
+  notas: '',
+};
+
+function nuevoId() {
+  return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + '-' + Math.random().toString(16).slice(2);
+}
+
+function load(key, fallback) {
+  try { const v = store.get(key); return v ? JSON.parse(v) : fallback; }
+  catch (e) { return fallback; }
+}
+function save() {
+  store.set(KEY_ACT, JSON.stringify(actividades));
+  store.set(KEY_CFG, JSON.stringify(emisor));
+  store.set(KEY_CLI, JSON.stringify(clientes));
+}
+
+/* Normaliza registros: las versiones anteriores no tenían viajes, arriendo,
+   N° de reporte ni solicitante. */
+function migrarActividad(a) {
+  return {
+    id: a.id || nuevoId(),
+    creado: a.creado || null,
+    cliente: String(a.cliente || ''),
+    fecha: String(a.fecha || ''),
+    reporte: a.reporte == null ? '' : String(a.reporte).trim(),
+    solicitante: String(a.solicitante || ''),
+    descripcion: String(a.descripcion || ''),
+    categoria: String(a.categoria || ''),
+    tipo: ['viajes', 'arriendo', 'horas', 'fijo'].includes(a.tipo) ? a.tipo : 'horas',
+    cantidad: Number(a.cantidad) || 0,
+    valorViaje: Number(a.valorViaje) || 0,
+    valorMes: Number(a.valorMes) || 0,
+    diasBase: Number(a.diasBase) || 30,
+    diasTrab: Number(a.diasTrab) || 0,
+    horas: Number(a.horas) || 0,
+    tarifa: Number(a.tarifa) || 0,
+    monto: Number(a.monto) || 0,
+  };
+}
+
+let actividades = (load(KEY_ACT, []) || []).map(migrarActividad);
+let clientes = (load(KEY_CLI, []) || []).map(c => ({
+  id: c.id || nuevoId(),
+  nombre: String(c.nombre || ''),
+  rut: String(c.rut || ''),
+  direccion: String(c.direccion || ''),
+  email: String(c.email || ''),
+  tel: String(c.tel || ''),
+  valorViaje: Number(c.valorViaje) || 0,
+  tarifa: Number(c.tarifa) || 0,
+})).filter(c => c.nombre);
+let emisor = { ...EMISOR_DEFAULT, ...(load(KEY_CFG, {}) || {}) };
+let editId = null;
+let editClienteId = null;
+let tipoCobro = 'viajes';
+
+/* =========================================================================
+   2. UTILIDADES
+   ========================================================================= */
+const $ = (id) => document.getElementById(id);
+
+const LOCALE_MONEDA = {
+  CLP: 'es-CL', USD: 'en-US', EUR: 'es-ES', GBP: 'en-GB', JPY: 'ja-JP',
+  ARS: 'es-AR', PEN: 'es-PE', COP: 'es-CO', MXN: 'es-MX', BRL: 'pt-BR',
+  UYU: 'es-UY', BOB: 'es-BO', PYG: 'es-PY', CAD: 'en-CA', AUD: 'en-AU', CHF: 'de-CH',
+};
+const SIN_DECIMALES = ['CLP', 'JPY', 'KRW', 'PYG', 'ISK', 'VND'];
+
+function fmtMoney(n, moneda = emisor.moneda || 'CLP') {
+  const val = Number(n) || 0;
+  const locale = LOCALE_MONEDA[moneda] || 'es-CL';
+  const dec = SIN_DECIMALES.includes(moneda) ? 0 : 2;
+  try {
+    return new Intl.NumberFormat(locale, {
+      style: 'currency', currency: moneda,
+      minimumFractionDigits: dec, maximumFractionDigits: dec,
+    }).format(val);
+  } catch (e) {
+    return moneda + ' ' + val.toLocaleString(locale, { maximumFractionDigits: dec });
+  }
+}
+function fmtNum(n, dec = 2) {
+  return Number(Number(n).toFixed(dec)).toLocaleString('es-CL', { maximumFractionDigits: dec });
+}
+function fmtFecha(iso) {
+  if (!iso) return '';
+  const [y, m, d] = iso.split('-');
+  return `${d}-${m}-${y}`;
+}
+function nombreMes(mesISO) {
+  if (!mesISO) return '';
+  const [y, m] = mesISO.split('-');
+  const meses = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+  return `${meses[Number(m) - 1] || ''} ${y}`.trim();
+}
+function hoyISO() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function mesActual() { return hoyISO().slice(0, 7); }
+
+function mesFiltro() {
+  const v = $('filtroMes').value;
+  return /^\d{4}-\d{2}$/.test(v) ? v : mesActual();
+}
+
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+}
+function escapeAttr(s) { return escapeHtml(s); }
+
+function descargarArchivo(nombre, contenido, mime) {
+  const blob = new Blob([contenido], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = nombre;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+const RE_DIACRITICOS = new RegExp('[\\u0300-\\u036f]', 'g');
+
+function normalizar(s) {
+  return String(s ?? '').normalize('NFD').replace(RE_DIACRITICOS, '').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+function slug(s) {
+  return normalizar(s).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'reporte';
+}
+
+/* =========================================================================
+   3. CÁLCULO DE MONTOS
+   ========================================================================= */
+/* Neto de una línea. En arriendo NO se redondea el valor por día: se divide
+   el valor mes por los días base y se multiplica por los días trabajados,
+   igual que en la planilla original. */
+function netoActividad(a) {
+  switch (a.tipo) {
+    case 'viajes':   return (Number(a.cantidad) || 0) * (Number(a.valorViaje) || 0);
+    case 'arriendo': {
+      const base = Number(a.diasBase) || 0;
+      if (!base) return 0;
+      return (Number(a.valorMes) || 0) / base * (Number(a.diasTrab) || 0);
+    }
+    case 'horas':    return (Number(a.horas) || 0) * (Number(a.tarifa) || 0);
+    case 'fijo':     return Number(a.monto) || 0;
+    default:         return 0;
+  }
+}
+function pctIva() { return Number(emisor.iva) || 0; }
+function ivaActividad(a) { return netoActividad(a) * pctIva() / 100; }
+function totalActividad(a) { return netoActividad(a) + ivaActividad(a); }
+
+function valorUnitario(a) {
+  switch (a.tipo) {
+    case 'viajes':   return Number(a.valorViaje) || 0;
+    case 'arriendo': return (Number(a.valorMes) || 0) / (Number(a.diasBase) || 1);
+    case 'horas':    return Number(a.tarifa) || 0;
+    default:         return Number(a.monto) || 0;
+  }
+}
+function cantidadTexto(a) {
+  switch (a.tipo) {
+    case 'viajes':   return fmtNum(a.cantidad, 0);
+    case 'arriendo': return `${fmtNum(a.diasTrab, 0)}/${fmtNum(a.diasBase, 0)} d`;
+    case 'horas':    return `${fmtNum(a.horas)} h`;
+    default:         return '1';
+  }
+}
+function detalleTexto(a) {
+  switch (a.tipo) {
+    case 'viajes':   return `${fmtNum(a.cantidad, 0)} viaje(s) × ${fmtMoney(a.valorViaje)}`;
+    case 'arriendo': return `${fmtNum(a.diasTrab, 0)} de ${fmtNum(a.diasBase, 0)} días × ${fmtMoney(a.valorMes)}/mes`;
+    case 'horas':    return `${fmtNum(a.horas)} h × ${fmtMoney(a.tarifa)}`;
+    case 'fijo':     return 'Precio fijo';
+    default:         return '';
+  }
+}
+
+/* =========================================================================
+   4. CLIENTES
+   ========================================================================= */
+function buscarCliente(nombre) {
+  const n = String(nombre || '').trim().toLowerCase();
+  if (!n) return null;
+  return clientes.find(c => c.nombre.trim().toLowerCase() === n) || null;
+}
+
+function sugerirValor(nombreCliente, campo) {
+  const c = buscarCliente(nombreCliente);
+  if (c && Number(c[campo]) > 0) return { valor: Number(c[campo]), origen: 'cliente' };
+  if (Number(emisor[campo]) > 0) return { valor: Number(emisor[campo]), origen: 'emisor' };
+  return null;
+}
+
+function autocompletarValores() {
+  const cli = $('fCliente').value;
+
+  const aplicar = (inputId, hintId, sug, etiqueta) => {
+    const hint = $(hintId);
+    if (!sug) { hint.classList.add('hidden'); return; }
+    if (!$(inputId).value) $(inputId).value = sug.valor;
+    hint.textContent = sug.origen === 'cliente'
+      ? `${etiqueta} guardado para este cliente.`
+      : `${etiqueta} por defecto del emisor.`;
+    hint.classList.remove('hidden');
+  };
+
+  if (tipoCobro === 'viajes') {
+    aplicar('fValorViaje', 'hintViaje', sugerirValor(cli, 'valorViaje'), 'Costo por viaje');
+  } else { $('hintViaje').classList.add('hidden'); }
+
+  if (tipoCobro === 'horas') {
+    aplicar('fTarifa', 'hintTarifa', sugerirValor(cli, 'tarifa'), 'Valor hora');
+  } else { $('hintTarifa').classList.add('hidden'); }
+
+  if (tipoCobro === 'arriendo' && !$('fDiasBase').value) {
+    $('fDiasBase').value = Number(emisor.diasBase) || 30;
+  }
+  actualizarPreview();
+}
+
+function renderClientes() {
+  const tb = $('cliTbody');
+  tb.innerHTML = '';
+  const lista = clientes.slice().sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  lista.forEach(c => {
+    const tr = document.createElement('tr');
+    tr.className = 'border-b border-line last:border-0 hover:bg-paper/50';
+    tr.innerHTML = `
+      <td class="px-4 py-2.5 font-medium">${escapeHtml(c.nombre)}</td>
+      <td class="px-4 py-2.5 text-muted num">${escapeHtml(c.rut || '—')}</td>
+      <td class="px-4 py-2.5 text-right num">${Number(c.valorViaje) > 0 ? fmtMoney(c.valorViaje) : '—'}</td>
+      <td class="px-4 py-2.5 text-right whitespace-nowrap">
+        <button data-cli-edit="${escapeAttr(c.id)}" class="text-xs text-muted hover:text-accent px-2 py-1">Editar</button>
+        <button data-cli-del="${escapeAttr(c.id)}" class="text-xs text-muted hover:text-danger px-2 py-1">Eliminar</button>
+      </td>`;
+    tb.appendChild(tr);
+  });
+  $('cliEmpty').classList.toggle('hidden', lista.length > 0);
+}
+
+function limpiarFormCliente() {
+  ['cliNombre','cliRut','cliDireccion','cliEmail','cliTel','cliValorViaje','cliTarifa'].forEach(id => $(id).value = '');
+  editClienteId = null;
+  $('cliSave').textContent = 'Guardar cliente';
+  $('cliCancelEdit').classList.add('hidden');
+}
+
+function guardarCliente() {
+  const nombre = $('cliNombre').value.trim();
+  if (!nombre) { alert('El cliente necesita al menos un nombre.'); return; }
+  const dup = clientes.find(c => c.nombre.trim().toLowerCase() === nombre.toLowerCase() && c.id !== editClienteId);
+  if (dup) { alert('Ya existe un cliente con ese nombre.'); return; }
+
+  const base = {
+    nombre,
+    rut: $('cliRut').value.trim(),
+    direccion: $('cliDireccion').value.trim(),
+    email: $('cliEmail').value.trim(),
+    tel: $('cliTel').value.trim(),
+    valorViaje: Number($('cliValorViaje').value) || 0,
+    tarifa: Number($('cliTarifa').value) || 0,
+  };
+
+  if (editClienteId) {
+    const i = clientes.findIndex(c => c.id === editClienteId);
+    if (i >= 0) {
+      const anterior = clientes[i].nombre;
+      clientes[i] = { ...clientes[i], ...base };
+      if (anterior !== nombre) {
+        actividades.forEach(a => { if (a.cliente === anterior) a.cliente = nombre; });
+      }
+    }
+  } else {
+    clientes.push({ id: nuevoId(), ...base });
+  }
+  save();
+  limpiarFormCliente();
+  renderClientes();
+  render();
+}
+
+function editarCliente(id) {
+  const c = clientes.find(x => x.id === id);
+  if (!c) return;
+  editClienteId = id;
+  $('cliNombre').value = c.nombre;
+  $('cliRut').value = c.rut || '';
+  $('cliDireccion').value = c.direccion || '';
+  $('cliEmail').value = c.email || '';
+  $('cliTel').value = c.tel || '';
+  $('cliValorViaje').value = c.valorViaje || '';
+  $('cliTarifa').value = c.tarifa || '';
+  $('cliSave').textContent = 'Guardar cambios';
+  $('cliCancelEdit').classList.remove('hidden');
+  $('cliNombre').focus();
+}
+
+function eliminarCliente(id) {
+  const c = clientes.find(x => x.id === id);
+  if (!c) return;
+  const usos = actividades.filter(a => a.cliente === c.nombre).length;
+  const msg = usos
+    ? `Se eliminará "${c.nombre}" de la libreta. Sus ${usos} movimiento(s) se conservan, pero pierden RUT y dirección en el PDF. ¿Continuar?`
+    : `¿Eliminar "${c.nombre}" de la libreta?`;
+  if (!confirm(msg)) return;
+  clientes = clientes.filter(x => x.id !== id);
+  if (editClienteId === id) limpiarFormCliente();
+  save();
+  renderClientes();
+  render();
+}
+
+/* =========================================================================
+   5. FILTRADO Y TOTALES
+   ========================================================================= */
+function actividadesFiltradas() {
+  const verTodo = $('filtroTodo').checked;
+  const mes = mesFiltro();
+  const cliente = $('filtroCliente').value;
+  const solicitante = $('filtroSolicitante').value;
+  return actividades
+    .map((a, i) => ({ a, i }))
+    .filter(({ a }) => verTodo || (a.fecha && a.fecha.startsWith(mes)))
+    .filter(({ a }) => !cliente || a.cliente === cliente)
+    .filter(({ a }) => !solicitante || a.solicitante === solicitante)
+    .sort((x, y) => {
+      if (x.a.fecha !== y.a.fecha) return x.a.fecha < y.a.fecha ? 1 : -1;
+      const rx = Number(x.a.reporte), ry = Number(y.a.reporte);
+      if (x.a.reporte !== '' && y.a.reporte !== '' && isFinite(rx) && isFinite(ry) && rx !== ry) return ry - rx;
+      return y.i - x.i;
+    })
+    .map(({ a }) => a);
+}
+
+function calcularTotales(lista) {
+  const viajes = lista.reduce((s, a) => s + (a.tipo === 'viajes' ? Number(a.cantidad) || 0 : 0), 0);
+  const horas = lista.reduce((s, a) => s + (a.tipo === 'horas' ? Number(a.horas) || 0 : 0), 0);
+  const dias = lista.reduce((s, a) => s + (a.tipo === 'arriendo' ? Number(a.diasTrab) || 0 : 0), 0);
+  const neto = lista.reduce((s, a) => s + netoActividad(a), 0);
+  const pct = pctIva();
+  const impuesto = neto * pct / 100;
+  return { viajes, horas, dias, neto, pct, impuesto, total: neto + impuesto };
+}
+
+function periodoTexto() {
+  return $('filtroTodo').checked ? 'Historial completo' : nombreMes(mesFiltro());
+}
+
+function clienteDelReporte(lista) {
+  const filtro = $('filtroCliente').value;
+  if (filtro) return filtro;
+  const nombres = [...new Set(lista.map(a => a.cliente).filter(Boolean))];
+  return nombres.length === 1 ? nombres[0] : '';
+}
+
+function rangoReportes(lista) {
+  const nums = lista.map(a => Number(a.reporte)).filter(n => isFinite(n) && n > 0);
+  if (!nums.length) return '';
+  const min = Math.min(...nums), max = Math.max(...nums);
+  return min === max ? String(min) : `${min} al ${max}`;
+}
+
+function siguienteReporte() {
+  const nums = actividades.map(a => Number(a.reporte)).filter(n => isFinite(n) && n > 0);
+  return nums.length ? String(Math.max(...nums) + 1) : '';
+}
+
+/* =========================================================================
+   6. RENDER
+   ========================================================================= */
+function render() {
+  const lista = actividadesFiltradas();
+  const tbody = $('tbody');
+  const hayIva = pctIva() > 0;
+  tbody.innerHTML = '';
+
+  lista.forEach(a => {
+    const tr = document.createElement('tr');
+    tr.className = 'border-b border-line last:border-0 hover:bg-paper/50 align-top';
+    const cat = a.categoria
+      ? `<div class="mt-1"><span class="inline-block text-[10px] px-2 py-0.5 rounded-full bg-accentsoft text-accent">${escapeHtml(a.categoria)}</span></div>`
+      : '';
+    tr.innerHTML = `
+      <td class="px-5 py-3 num whitespace-nowrap">${fmtFecha(a.fecha)}</td>
+      <td class="px-3 py-3 num text-muted whitespace-nowrap">${escapeHtml(a.reporte || '—')}</td>
+      <td class="px-3 py-3 font-medium">${escapeHtml(a.cliente)}</td>
+      <td class="px-3 py-3 text-muted max-w-[260px]">${escapeHtml(a.descripcion)}${cat}</td>
+      <td class="px-3 py-3 text-muted whitespace-nowrap">${escapeHtml(a.solicitante || '—')}</td>
+      <td class="px-3 py-3 text-right text-muted num whitespace-nowrap">${detalleTexto(a)}</td>
+      <td class="px-3 py-3 text-right font-semibold num whitespace-nowrap">${fmtMoney(netoActividad(a))}</td>
+      <td class="px-3 py-3 text-right num whitespace-nowrap ${hayIva ? 'text-muted' : 'text-muted/40'}">${hayIva ? fmtMoney(totalActividad(a)) : '—'}</td>
+      <td class="px-5 py-3 text-right whitespace-nowrap">
+        <button data-edit="${escapeAttr(a.id)}" class="text-xs text-muted hover:text-accent px-2 py-1">Editar</button>
+        <button data-del="${escapeAttr(a.id)}"  class="text-xs text-muted hover:text-danger px-2 py-1">Eliminar</button>
+      </td>`;
+    tbody.appendChild(tr);
+  });
+
+  $('emptyState').classList.toggle('hidden', lista.length > 0);
+
+  const t = calcularTotales(lista);
+  $('sumCount').textContent = lista.length;
+  $('sumViajes').textContent = fmtNum(t.viajes, 0);
+  $('sumSubtotal').textContent = fmtMoney(t.neto);
+  $('sumMonto').textContent = fmtMoney(t.total);
+  $('sumPeriodo').textContent = periodoTexto();
+
+  $('rowHoras').classList.toggle('hidden', t.horas <= 0);
+  $('sumHoras').textContent = fmtNum(t.horas);
+
+  const rowIva = $('rowIva');
+  if (t.pct > 0) {
+    rowIva.classList.remove('hidden');
+    rowIva.classList.add('flex');
+    $('sumIvaLabel').textContent = `${emisor.ivaNombre || 'IVA'} ${fmtNum(t.pct, 1)}%`;
+    $('sumIva').textContent = fmtMoney(t.impuesto);
+  } else {
+    rowIva.classList.add('hidden');
+    rowIva.classList.remove('flex');
+  }
+
+  $('subEmisor').textContent = (emisor.nombre && emisor.nombre !== EMISOR_DEFAULT.nombre)
+    ? emisor.nombre : 'Registro y facturación';
+
+  refrescarSelectores();
+  actualizarPreview();
+}
+
+function refrescarSelectores() {
+  const nombres = [...actividades.map(a => a.cliente), ...clientes.map(c => c.nombre)].filter(Boolean);
+  const unicos = [...new Set(nombres)].sort((a, b) => a.localeCompare(b, 'es'));
+  $('clientesList').innerHTML = unicos.map(c => `<option value="${escapeAttr(c)}"></option>`).join('');
+
+  const sel = $('filtroCliente');
+  const actual = sel.value;
+  sel.innerHTML = '<option value="">Todos</option>' + unicos.map(c => `<option value="${escapeAttr(c)}">${escapeHtml(c)}</option>`).join('');
+  sel.value = unicos.includes(actual) ? actual : '';
+
+  const sols = [...new Set(actividades.map(a => a.solicitante).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+  $('solicitantesList').innerHTML = sols.map(s => `<option value="${escapeAttr(s)}"></option>`).join('');
+  const selS = $('filtroSolicitante');
+  const actualS = selS.value;
+  selS.innerHTML = '<option value="">Todos</option>' + sols.map(s => `<option value="${escapeAttr(s)}">${escapeHtml(s)}</option>`).join('');
+  selS.value = sols.includes(actualS) ? actualS : '';
+}
+
+/* =========================================================================
+   7. FORMULARIO
+   ========================================================================= */
+const GRUPOS = { viajes: 'grpViajes', arriendo: 'grpArriendo', horas: 'grpHoras', fijo: 'grpFijo' };
+
+function setTipo(t) {
+  tipoCobro = t;
+  document.querySelectorAll('.tipo-btn').forEach(b => {
+    const on = b.dataset.tipo === t;
+    b.classList.toggle('bg-ink', on);
+    b.classList.toggle('text-white', on);
+    b.classList.toggle('border-ink', on);
+    b.classList.toggle('text-muted', !on);
+  });
+  Object.entries(GRUPOS).forEach(([tipo, id]) => {
+    const el = $(id);
+    el.classList.toggle('hidden', tipo !== t);
+    if (tipo === t && tipo !== 'fijo') el.classList.add('grid');
+    if (tipo !== t) el.classList.remove('grid');
+  });
+  actualizarPreview();
+}
+
+function actividadDelFormulario() {
+  return {
+    tipo: tipoCobro,
+    cantidad: Number($('fCantidad').value) || 0,
+    valorViaje: Number($('fValorViaje').value) || 0,
+    valorMes: Number($('fValorMes').value) || 0,
+    diasBase: Number($('fDiasBase').value) || 0,
+    diasTrab: Number($('fDiasTrab').value) || 0,
+    horas: Number($('fHoras').value) || 0,
+    tarifa: Number($('fTarifa').value) || 0,
+    monto: Number($('fMonto').value) || 0,
+  };
+}
+
+function actualizarPreview() {
+  const neto = netoActividad(actividadDelFormulario());
+  $('preview').textContent = neto > 0 ? fmtMoney(neto) : '—';
+  const pct = pctIva();
+  const box = $('previewIva');
+  if (neto > 0 && pct > 0) {
+    $('previewIvaLabel').textContent = emisor.ivaNombre || 'IVA';
+    $('previewTotal').textContent = fmtMoney(neto * (1 + pct / 100));
+    box.classList.remove('hidden');
+  } else {
+    box.classList.add('hidden');
+  }
+}
+
+function limpiarForm() {
+  ['fCliente','fDescripcion','fCategoria','fSolicitante','fCantidad','fValorViaje','fValorMes','fDiasTrab','fHoras','fTarifa','fMonto']
+    .forEach(id => $(id).value = '');
+  $('fFecha').value = hoyISO();
+  $('fDiasBase').value = Number(emisor.diasBase) || 30;
+  $('fReporte').value = siguienteReporte();
+  $('hintViaje').classList.add('hidden');
+  $('hintTarifa').classList.add('hidden');
+  editId = null;
+  $('formTitle').textContent = 'Registrar movimiento';
+  $('btnGuardar').textContent = 'Agregar movimiento';
+  $('btnCancelEdit').classList.add('hidden');
+  setTipo('viajes');
+}
+
+function guardar() {
+  const cliente = $('fCliente').value.trim();
+  const fecha = $('fFecha').value;
+  const descripcion = $('fDescripcion').value.trim();
+  if (!cliente || !fecha || !descripcion) {
+    alert('Completa al menos Cliente, Fecha y Observaciones.');
+    return;
+  }
+
+  const reporte = $('fReporte').value.trim();
+  if (reporte) {
+    const dup = actividades.find(a => a.id !== editId && a.cliente === cliente && a.reporte === reporte);
+    if (dup && !confirm(`Ya existe un reporte N° ${reporte} para ${cliente} (${fmtFecha(dup.fecha)}). ¿Guardar de todos modos?`)) return;
+  }
+
+  const base = {
+    cliente, fecha, descripcion, reporte,
+    solicitante: $('fSolicitante').value.trim(),
+    categoria: $('fCategoria').value.trim(),
+    ...actividadDelFormulario(),
+  };
+
+  if (editId) {
+    const i = actividades.findIndex(a => a.id === editId);
+    if (i >= 0) actividades[i] = { ...actividades[i], ...base };
+  } else {
+    actividades.push(migrarActividad({ id: nuevoId(), creado: new Date().toISOString(), ...base }));
+  }
+
+  if (!buscarCliente(cliente)) {
+    clientes.push({ id: nuevoId(), nombre: cliente, rut: '', direccion: '', email: '', tel: '', valorViaje: 0, tarifa: 0 });
+  }
+
+  save();
+  limpiarForm();
+  render();
+  $('fCliente').focus();
+}
+
+function editar(id) {
+  const a = actividades.find(x => x.id === id);
+  if (!a) return;
+  editId = id;
+  $('fCliente').value = a.cliente;
+  $('fFecha').value = a.fecha;
+  $('fReporte').value = a.reporte || '';
+  $('fSolicitante').value = a.solicitante || '';
+  $('fDescripcion').value = a.descripcion;
+  $('fCategoria').value = a.categoria || '';
+  setTipo(a.tipo);
+  $('fCantidad').value = a.cantidad || '';
+  $('fValorViaje').value = a.valorViaje || '';
+  $('fValorMes').value = a.valorMes || '';
+  $('fDiasBase').value = a.diasBase || 30;
+  $('fDiasTrab').value = a.diasTrab || '';
+  $('fHoras').value = a.horas || '';
+  $('fTarifa').value = a.tarifa || '';
+  $('fMonto').value = a.monto || '';
+  $('formTitle').textContent = 'Editar movimiento';
+  $('btnGuardar').textContent = 'Guardar cambios';
+  $('btnCancelEdit').classList.remove('hidden');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  actualizarPreview();
+}
+
+function eliminar(id) {
+  const a = actividades.find(x => x.id === id);
+  if (!a) return;
+  if (!confirm(`¿Eliminar el movimiento del ${fmtFecha(a.fecha)}${a.reporte ? ' (reporte N° ' + a.reporte + ')' : ''}?`)) return;
+  actividades = actividades.filter(x => x.id !== id);
+  if (editId === id) limpiarForm();
+  save();
+  render();
+}
+
+/* =========================================================================
+   8. IMPORTAR PLANILLA DE EXCEL
+   Reconoce dos formatos: la planilla de movimientos con rampla
+   (Fecha / Nº Reporte / Cantidad de Viajes / Costo de Viajes …) y la de
+   arriendo por temporada (Valor mes / Días de trabajo …).
+   ========================================================================= */
+const MESES_ES = {
+  enero: 1, febrero: 2, marzo: 3, abril: 4, mayo: 5, junio: 6,
+  julio: 7, agosto: 8, septiembre: 9, setiembre: 9, octubre: 10, noviembre: 11, diciembre: 12,
+};
+
+function isoDesdeCelda(v) {
+  if (v instanceof Date && !isNaN(v)) {
+    // SheetJS entrega las fechas en UTC: leerlas en UTC evita correrlas un día.
+    return `${v.getUTCFullYear()}-${String(v.getUTCMonth() + 1).padStart(2, '0')}-${String(v.getUTCDate()).padStart(2, '0')}`;
+  }
+  const s = String(v ?? '').trim();
+  if (!s) return '';
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+  if (m) {
+    let d = Number(m[1]), mo = Number(m[2]), y = Number(m[3]);
+    if (d <= 12) { const t = d; d = mo; mo = t; }   // la planilla viene en formato m/d/aa
+    if (y < 100) y += 2000;
+    return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  }
+  return '';
+}
+
+/* "24 Julio al 08 Agosto" -> fecha de inicio, con el año de referencia. */
+function isoDesdeTexto(txt, anio) {
+  const m = normalizar(txt).match(/(\d{1,2})\s*(?:de\s*)?([a-z]+)/);
+  if (!m) return '';
+  const mes = MESES_ES[m[2]];
+  if (!mes) return '';
+  return `${anio}-${String(mes).padStart(2, '0')}-${String(Number(m[1])).padStart(2, '0')}`;
+}
+
+function num(v) {
+  if (typeof v === 'number') return v;
+  const s = String(v ?? '').replace(/[^0-9,.\-]/g, '').replace(/\.(?=\d{3}\b)/g, '').replace(',', '.');
+  const n = Number(s);
+  return isFinite(n) ? n : 0;
+}
+
+/* Busca la fila de encabezados y devuelve un mapa nombre-normalizado -> índice. */
+function mapearCabecera(filas, claves) {
+  for (let i = 0; i < Math.min(filas.length, 15); i++) {
+    const fila = (filas[i] || []).map(normalizar);
+    if (claves.every(k => fila.some(c => c.includes(k)))) {
+      const mapa = {};
+      fila.forEach((c, j) => { if (c && !(c in mapa)) mapa[c] = j; });
+      return { fila: i, mapa };
+    }
+  }
+  return null;
+}
+function col(mapa, ...fragmentos) {
+  for (const f of fragmentos) {
+    const k = Object.keys(mapa).find(c => c.includes(f));
+    if (k !== undefined) return mapa[k];
+  }
+  return -1;
+}
+
+function importarExcel(file) {
+  const reader = new FileReader();
+  reader.onerror = () => alert('No se pudo leer el archivo.');
+  reader.onload = () => {
+    let wb;
+    try {
+      wb = XLSX.read(new Uint8Array(reader.result), { type: 'array', cellDates: true });
+    } catch (e) { alert('No se pudo abrir la planilla: ' + e.message); return; }
+
+    const nuevas = [];
+    const avisos = [];
+
+    wb.SheetNames.forEach(nombreHoja => {
+      const filas = XLSX.utils.sheet_to_json(wb.Sheets[nombreHoja], { header: 1, raw: true, defval: null });
+      const movs = mapearCabecera(filas, ['reporte', 'viajes']);
+      const arr = movs ? null : mapearCabecera(filas, ['valor mes', 'dias de trabajo']);
+
+      if (movs) {
+        const m = movs.mapa;
+        const iFecha = col(m, 'fecha');
+        const iRep = col(m, 'reporte');
+        const iCant = col(m, 'cantidad de viajes', 'cantidad');
+        const iCosto = col(m, 'costo de viajes', 'costo de viaje', 'valor viaje');
+        const iObs = col(m, 'observacion');
+        const iSol = col(m, 'solicitante');
+        const iMes = col(m, 'mes');
+        let leidas = 0;
+
+        for (let r = movs.fila + 1; r < filas.length; r++) {
+          const f = filas[r] || [];
+          if (normalizar(f[iMes >= 0 ? iMes : 0]).startsWith('total')) continue;  // fila de totales
+          const cantidad = iCant >= 0 ? num(f[iCant]) : 0;
+          const fecha = iFecha >= 0 ? isoDesdeCelda(f[iFecha]) : '';
+          if (!cantidad || !fecha) continue;                                      // filas de relleno
+          nuevas.push({
+            tipo: 'viajes',
+            fecha,
+            reporte: iRep >= 0 && f[iRep] != null ? String(f[iRep]).trim() : '',
+            cantidad,
+            valorViaje: iCosto >= 0 ? num(f[iCosto]) : 0,
+            descripcion: iObs >= 0 ? String(f[iObs] ?? '').trim() : '',
+            solicitante: iSol >= 0 ? String(f[iSol] ?? '').trim() : '',
+            categoria: '',
+          });
+          leidas++;
+        }
+        avisos.push(`Hoja "${nombreHoja}": movimientos, ${leidas} línea(s).`);
+        return;
+      }
+
+      if (arr) {
+        const m = arr.mapa;
+        const iTurnos = col(m, 'turnos', 'item');
+        const iValorMes = col(m, 'valor mes');
+        const iBase = col(m, 'dias proporcional', 'proporcional');
+        const iDias = col(m, 'dias de trabajo');
+        const iObs = col(m, 'observacion');
+        const anio = Number(mesFiltro().slice(0, 4));
+        let leidas = 0;
+
+        for (let r = arr.fila + 1; r < filas.length; r++) {
+          const f = filas[r] || [];
+          const valorMes = iValorMes >= 0 ? num(f[iValorMes]) : 0;
+          const dias = iDias >= 0 ? num(f[iDias]) : 0;
+          if (!valorMes || !dias) continue;
+          const obs = iObs >= 0 ? String(f[iObs] ?? '').trim() : '';
+          const turnos = iTurnos >= 0 ? String(f[iTurnos] ?? '').trim() : '';
+          nuevas.push({
+            tipo: 'arriendo',
+            fecha: isoDesdeTexto(obs, anio) || `${mesFiltro()}-01`,
+            reporte: '',
+            valorMes,
+            diasBase: (iBase >= 0 ? num(f[iBase]) : 0) || 30,
+            diasTrab: dias,
+            descripcion: [turnos, obs].filter(Boolean).join(' — '),
+            solicitante: '',
+            categoria: 'Arriendo de equipo',
+          });
+          leidas++;
+        }
+        avisos.push(`Hoja "${nombreHoja}": arriendo, ${leidas} línea(s).`);
+        return;
+      }
+
+      avisos.push(`Hoja "${nombreHoja}": formato no reconocido, se omitió.`);
+    });
+
+    if (!nuevas.length) {
+      alert('No se encontraron filas para importar.\n\n' + avisos.join('\n'));
+      return;
+    }
+
+    const sugerido = clienteSugeridoDeLibro(wb) || $('filtroCliente').value || (clientes[0] && clientes[0].nombre) || '';
+    const cliente = (prompt(`Se encontraron ${nuevas.length} línea(s).\n\n¿A qué cliente se facturan?`, sugerido) || '').trim();
+    if (!cliente) return;
+
+    // No duplicar reportes ya cargados para ese cliente.
+    const existentes = new Set(actividades.filter(a => a.cliente === cliente && a.reporte).map(a => a.reporte));
+    const aInsertar = nuevas.filter(n => !(n.reporte && existentes.has(n.reporte)));
+    const omitidas = nuevas.length - aInsertar.length;
+
+    if (!aInsertar.length) {
+      alert(`Todas las líneas ya estaban cargadas para ${cliente} (${omitidas} repetida(s)).`);
+      return;
+    }
+
+    aInsertar.forEach(n => {
+      actividades.push(migrarActividad({ ...n, id: nuevoId(), creado: new Date().toISOString(), cliente }));
+    });
+    if (!buscarCliente(cliente)) {
+      const vv = aInsertar.find(n => n.tipo === 'viajes');
+      clientes.push({ id: nuevoId(), nombre: cliente, rut: '', direccion: '', email: '', tel: '', valorViaje: vv ? vv.valorViaje : 0, tarifa: 0 });
+    }
+
+    // Situar el filtro en el mes de lo importado.
+    const primera = aInsertar.map(n => n.fecha).sort()[0];
+    if (primera && !$('filtroTodo').checked) $('filtroMes').value = primera.slice(0, 7);
+
+    save();
+    limpiarForm();
+    renderClientes();
+    render();
+
+    const t = calcularTotales(actividadesFiltradas());
+    alert(
+      `Importadas ${aInsertar.length} línea(s) para ${cliente}.` +
+      (omitidas ? `\n${omitidas} omitida(s) por N° de reporte repetido.` : '') +
+      `\n\n${avisos.join('\n')}` +
+      `\n\nTotal del período en pantalla: ${fmtMoney(t.total)}`
+    );
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+/* Intenta deducir el cliente desde los títulos sueltos de la planilla. */
+function clienteSugeridoDeLibro(wb) {
+  for (const n of wb.SheetNames) {
+    const filas = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: null });
+    for (let i = 0; i < Math.min(filas.length, 4); i++) {
+      for (const c of (filas[i] || [])) {
+        const s = String(c ?? '').trim();
+        if (s.length > 3 && s === s.toUpperCase() && /[A-ZÁÉÍÓÚÑ]{4,}/.test(s)
+            && normalizar(s) !== normalizar(emisor.nombre)) {
+          return s.replace(/\s+MOVIMIENTOS?$/i, '').trim();
+        }
+      }
+    }
+  }
+  return '';
+}
+
+/* =========================================================================
+   9. GENERADOR DE PDF
+   ========================================================================= */
+function generarPDF() {
+  const lista = actividadesFiltradas();
+  if (lista.length === 0) { alert('No hay movimientos en el período seleccionado.'); return; }
+
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: 'pt', format: 'a4', orientation: 'landscape' });
+  const W = doc.internal.pageSize.getWidth();
+  const M = 36;
+  const ink = [16, 32, 46];
+  const accent = [12, 124, 100];
+  const muted = [100, 112, 121];
+
+  const folio = (emisor.folioPrefijo || '') + String(emisor.folioNum || 1).padStart(4, '0');
+  const periodoTxt = periodoTexto();
+  const nombreCliente = clienteDelReporte(lista);
+  const cliente = buscarCliente(nombreCliente);
+  const hayIva = pctIva() > 0;
+  const variosClientes = !nombreCliente;
+
+  // --- Encabezado ---
+  doc.setFillColor(...ink);
+  doc.rect(0, 0, W, 92, 'F');
+  doc.setFillColor(...accent);
+  doc.rect(0, 92, W, 4, 'F');
+
+  doc.setTextColor(255, 255, 255);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(17);
+  doc.text(emisor.nombre || 'Emisor', M, 40);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.setTextColor(205, 214, 211);
+  [
+    emisor.rubro,
+    emisor.rut ? 'RUT: ' + emisor.rut : '',
+    [emisor.email, emisor.tel].filter(Boolean).join('  ·  '),
+  ].filter(Boolean).forEach((t, i) => doc.text(t, M, 57 + i * 12));
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.setTextColor(255, 255, 255);
+  doc.text('REPORTE DE MOVIMIENTOS', W - M, 32, { align: 'right' });
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.setTextColor(205, 214, 211);
+  const cab = ['Documento ' + folio, 'Período: ' + periodoTxt];
+  const rango = rangoReportes(lista);
+  if (rango) cab.push('Reportes N° ' + rango);
+  cab.push('Emitido: ' + fmtFecha(hoyISO()));
+  cab.forEach((t, i) => doc.text(t, W - M, 46 + i * 12, { align: 'right' }));
+
+  // --- Facturar a ---
+  let y = 118;
+  if (nombreCliente) {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor(...muted);
+    doc.text('FACTURAR A', M, y);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11.5);
+    doc.setTextColor(...ink);
+    doc.text(nombreCliente, M, y + 15);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.setTextColor(...muted);
+    const lineas = cliente ? [
+      cliente.rut ? 'RUT: ' + cliente.rut : '',
+      cliente.direccion,
+      [cliente.email, cliente.tel].filter(Boolean).join('  ·  '),
+    ].filter(Boolean) : [];
+    lineas.forEach((t, i) => doc.text(t, M, y + 29 + i * 12));
+    y += 29 + lineas.length * 12 + 10;
+  }
+
+  // --- Tabla (refleja las columnas de la planilla) ---
+  const head = ['Fecha', 'N° Rep.'];
+  if (variosClientes) head.push('Cliente');
+  head.push('Observaciones', 'Solicitante', 'Cant.', 'Valor unit.', 'Neto');
+  if (hayIva) head.push(emisor.ivaNombre || 'IVA', 'Total c/IVA');
+
+  const body = lista.slice().reverse().map(a => {
+    const fila = [fmtFecha(a.fecha), a.reporte || '—'];
+    if (variosClientes) fila.push(a.cliente);
+    fila.push(
+      a.descripcion,
+      a.solicitante || '—',
+      cantidadTexto(a),
+      a.tipo === 'fijo' ? '—' : fmtMoney(valorUnitario(a)),
+      fmtMoney(netoActividad(a)),
+    );
+    if (hayIva) fila.push(fmtMoney(ivaActividad(a)), fmtMoney(totalActividad(a)));
+    return fila;
+  });
+
+  const t = calcularTotales(lista);
+  const resumenCant = [
+    t.viajes ? `${fmtNum(t.viajes, 0)} viajes` : '',
+    t.horas ? `${fmtNum(t.horas)} h` : '',
+    t.dias ? `${fmtNum(t.dias, 0)} días` : '',
+  ].filter(Boolean).join(' · ') || '—';
+
+  // Columnas antes de "Cant.": Fecha, N°, [Cliente], Observaciones, Solicitante
+  const colsAntes = variosClientes ? 5 : 4;
+  const filaFoot = [
+    { content: 'TOTALES DEL PERÍODO', colSpan: colsAntes, styles: { halign: 'left', fontStyle: 'bold' } },
+    { content: resumenCant, styles: { halign: 'right', fontStyle: 'bold' } },
+    { content: '', styles: { halign: 'right' } },
+    { content: fmtMoney(t.neto), styles: { halign: 'right', fontStyle: 'bold' } },
+  ];
+  if (hayIva) {
+    filaFoot.push({ content: fmtMoney(t.impuesto), styles: { halign: 'right', fontStyle: 'bold' } });
+    filaFoot.push({ content: fmtMoney(t.total), styles: { halign: 'right', fontStyle: 'bold', textColor: accent } });
+  }
+
+  const iObs = variosClientes ? 3 : 2;
+  const colStyles = {
+    0: { cellWidth: 52 },
+    1: { cellWidth: 42, halign: 'right' },
+  };
+  if (variosClientes) colStyles[2] = { cellWidth: 88 };
+  colStyles[iObs] = { cellWidth: hayIva ? (variosClientes ? 150 : 205) : 265 };
+  colStyles[iObs + 1] = { cellWidth: 62 };
+  colStyles[iObs + 2] = { cellWidth: 44, halign: 'right' };
+  colStyles[iObs + 3] = { cellWidth: 62, halign: 'right', textColor: muted };
+  colStyles[iObs + 4] = { cellWidth: 68, halign: 'right', fontStyle: 'bold' };
+  if (hayIva) {
+    colStyles[iObs + 5] = { cellWidth: 58, halign: 'right', textColor: muted };
+    colStyles[iObs + 6] = { cellWidth: 70, halign: 'right', fontStyle: 'bold' };
+  }
+
+  doc.autoTable({
+    startY: y,
+    head: [head],
+    body,
+    foot: [filaFoot],
+    margin: { left: M, right: M, bottom: 52 },
+    styles: { font: 'helvetica', fontSize: 8, cellPadding: 4.5, textColor: ink, lineColor: [225, 231, 230], lineWidth: 0.5, overflow: 'linebreak' },
+    headStyles: { fillColor: ink, textColor: 255, fontStyle: 'bold', fontSize: 8 },
+    alternateRowStyles: { fillColor: [244, 246, 245] },
+    footStyles: { fillColor: [230, 242, 239], fontSize: 9, textColor: ink },
+    columnStyles: colStyles,
+  });
+
+  // --- Notas ---
+  if (emisor.notas) {
+    const H = doc.internal.pageSize.getHeight();
+    let ny = doc.lastAutoTable.finalY + 20;
+    const notas = doc.splitTextToSize(emisor.notas, W - M * 2);
+    if (ny + notas.length * 11 > H - 52) { doc.addPage(); ny = 52; }
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor(...muted);
+    doc.text('NOTAS', M, ny);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.setTextColor(...ink);
+    doc.text(notas, M, ny + 13);
+  }
+
+  // --- Pie ---
+  const pages = doc.internal.getNumberOfPages();
+  for (let i = 1; i <= pages; i++) {
+    doc.setPage(i);
+    const H = doc.internal.pageSize.getHeight();
+    doc.setFontSize(8);
+    doc.setTextColor(...muted);
+    doc.text(`Documento generado para adjuntar a factura · ${folio}`, M, H - 20);
+    doc.text(`Página ${i} de ${pages}`, W - M, H - 20, { align: 'right' });
+  }
+
+  const partes = ['reporte', slug(periodoTxt)];
+  if (nombreCliente) partes.push(slug(nombreCliente));
+  doc.save(partes.join('-') + '.pdf');
+
+  emisor.folioNum = (Number(emisor.folioNum) || 1) + 1;
+  save();
+}
+
+/* =========================================================================
+   10. EXPORTAR CSV Y RESPALDO JSON
+   ========================================================================= */
+function exportarCSV() {
+  const lista = actividadesFiltradas();
+  if (lista.length === 0) { alert('No hay movimientos en el período seleccionado.'); return; }
+
+  const sep = ';';
+  const esc = (v) => {
+    const s = String(v ?? '');
+    return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  };
+  const n = (v) => String(Number(v) || 0).replace('.', ',');
+  const TIPOS = { viajes: 'Por viajes', arriendo: 'Arriendo', horas: 'Por horas', fijo: 'Precio fijo' };
+
+  const cabecera = ['Fecha','N° Reporte','Cliente','RUT cliente','Observaciones','Solicitante','Categoría','Tipo','Cantidad','Valor unitario','Neto','IVA','Total c/IVA'];
+  const filas = lista.slice().reverse().map(a => {
+    const c = buscarCliente(a.cliente);
+    return [
+      a.fecha, a.reporte || '', a.cliente, c ? (c.rut || '') : '',
+      a.descripcion, a.solicitante || '', a.categoria || '',
+      TIPOS[a.tipo] || a.tipo,
+      a.tipo === 'viajes' ? n(a.cantidad) : (a.tipo === 'horas' ? n(a.horas) : (a.tipo === 'arriendo' ? n(a.diasTrab) : '1')),
+      a.tipo === 'fijo' ? '' : n(Math.round(valorUnitario(a))),
+      n(Math.round(netoActividad(a))),
+      n(Math.round(ivaActividad(a))),
+      n(Math.round(totalActividad(a))),
+    ].map(esc).join(sep);
+  });
+
+  const t = calcularTotales(lista);
+  const totales = [
+    '',
+    ['TOTALES PERÍODO','','','','','','','', n(t.viajes), '', n(Math.round(t.neto)), n(Math.round(t.impuesto)), n(Math.round(t.total))].map(esc).join(sep),
+  ];
+
+  const csv = '﻿' + [cabecera.map(esc).join(sep), ...filas, ...totales].join('\r\n');
+  descargarArchivo(`reporte-${slug(periodoTexto())}.csv`, csv, 'text/csv;charset=utf-8');
+}
+
+function exportarRespaldo() {
+  const data = {
+    app: 'reportes-actividades',
+    version: 2,
+    exportado: new Date().toISOString(),
+    emisor, clientes, actividades,
+  };
+  descargarArchivo(`respaldo-movimientos-${hoyISO()}.json`, JSON.stringify(data, null, 2), 'application/json');
+}
+
+function importarRespaldo(file) {
+  const reader = new FileReader();
+  reader.onerror = () => alert('No se pudo leer el archivo.');
+  reader.onload = () => {
+    let data;
+    try { data = JSON.parse(reader.result); }
+    catch (e) { alert('El archivo no es un respaldo válido (no se pudo leer el JSON).'); return; }
+
+    if (!data || !Array.isArray(data.actividades)) {
+      alert('El archivo no parece un respaldo de esta aplicación.');
+      return;
+    }
+    if (!confirm(`Se reemplazarán los datos actuales por el respaldo (${data.actividades.length} línea(s)). ¿Continuar?`)) return;
+
+    actividades = data.actividades.map(migrarActividad);
+    clientes = Array.isArray(data.clientes) ? data.clientes.map(c => ({
+      id: c.id || nuevoId(),
+      nombre: String(c.nombre || ''),
+      rut: String(c.rut || ''),
+      direccion: String(c.direccion || ''),
+      email: String(c.email || ''),
+      tel: String(c.tel || ''),
+      valorViaje: Number(c.valorViaje) || 0,
+      tarifa: Number(c.tarifa) || 0,
+    })).filter(c => c.nombre) : [];
+    emisor = { ...EMISOR_DEFAULT, ...(data.emisor || {}) };
+
+    save();
+    limpiarForm();
+    renderClientes();
+    render();
+    alert('Respaldo restaurado.');
+  };
+  reader.readAsText(file);
+}
+
+/* =========================================================================
+   11. DATOS DE EJEMPLO (estructura real de la planilla)
+   ========================================================================= */
+function cargarEjemplo() {
+  const mes = $('filtroTodo').checked ? mesActual() : mesFiltro();
+  const dia = (d) => `${mes}-${String(d).padStart(2, '0')}`;
+  const CLIENTE = 'Cliente Demo S.A.';
+  const VALOR = 20000;
+
+  if (!buscarCliente(CLIENTE)) {
+    clientes.push({ id: nuevoId(), nombre: CLIENTE, rut: '', direccion: '', email: '', tel: '', valorViaje: VALOR, tarifa: 0 });
+  }
+  if (emisor.nombre === EMISOR_DEFAULT.nombre) {
+    emisor = { ...emisor, nombre: 'Transportes Demo SpA', rubro: 'Movimientos con rampla', valorViaje: VALOR };
+  }
+
+  const base = [
+    [14, 1831, 4, 'movimiento interno 7:00 am', 'A. PEREZ'],
+    [14, 1832, 4, 'movimiento de contenedor vacío hacia el muelle para descarga', 'A. PEREZ'],
+    [14, 1833, 4, 'movimiento muelle hacia planta', 'A. PEREZ'],
+    [17, 1834, 3, 'movimiento interno 7:00 am', 'A. PEREZ'],
+    [17, 1835, 5, 'movimiento interno frigorífico', 'M. SOTO'],
+    [18, 1837, 2, 'movimiento interno 7:00 am', 'A. PEREZ'],
+    [18, 1838, 4, 'movimiento de contenedor vacío hacia el muelle para descarga', 'A. PEREZ'],
+  ];
+
+  base.forEach(([d, rep, cant, obs, sol]) => {
+    actividades.push(migrarActividad({
+      id: nuevoId(), creado: new Date().toISOString(),
+      cliente: CLIENTE, fecha: dia(d), reporte: String(rep),
+      descripcion: obs, solicitante: sol,
+      tipo: 'viajes', cantidad: cant, valorViaje: VALOR,
+    }));
+  });
+
+  actividades.push(migrarActividad({
+    id: nuevoId(), creado: new Date().toISOString(),
+    cliente: CLIENTE, fecha: dia(1), reporte: '',
+    descripcion: 'valor dos turno — 24 Julio al 08 Agosto', categoria: 'Arriendo de equipo',
+    tipo: 'arriendo', valorMes: 6000000, diasBase: 30, diasTrab: 16,
+  }));
+
+  save();
+  renderClientes();
+  render();
+}
+
+/* =========================================================================
+   12. MODALES
+   ========================================================================= */
+let modalAbierto = null;
+
+function abrirModal(id) {
+  const m = $(id);
+  m.classList.remove('hidden');
+  m.classList.add('flex');
+  document.body.classList.add('modal-open');
+  modalAbierto = id;
+}
+function cerrarModal(id) {
+  const m = $(id || modalAbierto);
+  if (!m) return;
+  m.classList.add('hidden');
+  m.classList.remove('flex');
+  document.body.classList.remove('modal-open');
+  modalAbierto = null;
+}
+
+function abrirConfig() {
+  $('cfgNombre').value = emisor.nombre || '';
+  $('cfgRut').value = emisor.rut || '';
+  $('cfgRubro').value = emisor.rubro || '';
+  $('cfgEmail').value = emisor.email || '';
+  $('cfgTel').value = emisor.tel || '';
+  $('cfgMoneda').value = emisor.moneda || 'CLP';
+  $('cfgValorViaje').value = emisor.valorViaje || '';
+  $('cfgTarifa').value = emisor.tarifa || '';
+  $('cfgDiasBase').value = emisor.diasBase || 30;
+  $('cfgIvaNombre').value = emisor.ivaNombre || 'IVA';
+  $('cfgIva').value = emisor.iva ?? 19;
+  $('cfgFolioPref').value = emisor.folioPrefijo || '';
+  $('cfgFolioNum').value = emisor.folioNum || 1;
+  $('cfgNotas').value = emisor.notas || '';
+  abrirModal('modalConfig');
+  $('cfgNombre').focus();
+}
+
+function guardarConfig() {
+  const iva = Number($('cfgIva').value);
+  emisor = {
+    ...emisor,
+    nombre: $('cfgNombre').value.trim() || 'Emisor',
+    rut: $('cfgRut').value.trim(),
+    rubro: $('cfgRubro').value.trim(),
+    email: $('cfgEmail').value.trim(),
+    tel: $('cfgTel').value.trim(),
+    moneda: ($('cfgMoneda').value.trim() || 'CLP').toUpperCase(),
+    valorViaje: Number($('cfgValorViaje').value) || 0,
+    tarifa: Number($('cfgTarifa').value) || 0,
+    diasBase: Math.max(1, Number($('cfgDiasBase').value) || 30),
+    ivaNombre: $('cfgIvaNombre').value.trim() || 'IVA',
+    iva: isFinite(iva) ? Math.min(Math.max(iva, 0), 100) : 0,
+    folioPrefijo: $('cfgFolioPref').value.trim(),
+    folioNum: Math.max(1, Number($('cfgFolioNum').value) || 1),
+    notas: $('cfgNotas').value.trim(),
+  };
+  save();
+  cerrarModal('modalConfig');
+  render();
+}
+
+function abrirClientes() {
+  limpiarFormCliente();
+  renderClientes();
+  abrirModal('modalClientes');
+  $('cliNombre').focus();
+}
+
+/* =========================================================================
+   13. INICIALIZACIÓN
+   ========================================================================= */
+function initBadge() {
+  const b = $('storeBadge');
+  const clase = 'hidden sm:inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-full border ';
+  if (store.persistent) {
+    b.textContent = '● Datos guardados localmente';
+    b.className = clase + 'border-accent/30 text-accent bg-accentsoft';
+  } else {
+    b.textContent = '● Vista previa (sin guardado)';
+    b.className = clase + 'border-line text-muted bg-paper';
+  }
+}
+
+function init() {
+  $('filtroMes').value = mesActual();
+  limpiarForm();
+  initBadge();
+  renderClientes();
+  render();
+
+  $('formAct').addEventListener('submit', (e) => { e.preventDefault(); guardar(); });
+  $('btnCancelEdit').addEventListener('click', limpiarForm);
+  document.querySelectorAll('.tipo-btn').forEach(b => b.addEventListener('click', () => {
+    setTipo(b.dataset.tipo);
+    autocompletarValores();
+  }));
+  ['fCantidad','fValorViaje','fValorMes','fDiasBase','fDiasTrab','fHoras','fTarifa','fMonto']
+    .forEach(id => $(id).addEventListener('input', actualizarPreview));
+  $('fCliente').addEventListener('change', autocompletarValores);
+  $('fCliente').addEventListener('blur', autocompletarValores);
+
+  $('filtroMes').addEventListener('change', render);
+  $('filtroCliente').addEventListener('change', render);
+  $('filtroSolicitante').addEventListener('change', render);
+  $('filtroTodo').addEventListener('change', () => { $('filtroMes').disabled = $('filtroTodo').checked; render(); });
+
+  $('btnPDF').addEventListener('click', generarPDF);
+  $('btnCSV').addEventListener('click', exportarCSV);
+  $('btnExport').addEventListener('click', exportarRespaldo);
+  $('btnImport').addEventListener('click', () => $('fileImport').click());
+  $('fileImport').addEventListener('change', (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (f) importarRespaldo(f);
+    e.target.value = '';
+  });
+  $('btnExcel').addEventListener('click', () => $('fileExcel').click());
+  $('fileExcel').addEventListener('change', (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (f) importarExcel(f);
+    e.target.value = '';
+  });
+  $('btnDemo').addEventListener('click', cargarEjemplo);
+  $('btnLimpiar').addEventListener('click', () => {
+    if (!confirm('Esto borrará TODOS los movimientos registrados. ¿Continuar?')) return;
+    if (!confirm('Última confirmación: los datos no se pueden recuperar salvo que tengas un respaldo. ¿Borrar?')) return;
+    actividades = [];
+    limpiarForm();
+    save();
+    render();
+  });
+
+  $('tbody').addEventListener('click', (e) => {
+    const ed = e.target.getAttribute('data-edit');
+    const dl = e.target.getAttribute('data-del');
+    if (ed) editar(ed);
+    if (dl) eliminar(dl);
+  });
+
+  $('btnConfig').addEventListener('click', abrirConfig);
+  $('cfgCancel').addEventListener('click', () => cerrarModal('modalConfig'));
+  $('cfgSave').addEventListener('click', guardarConfig);
+  $('modalConfig').addEventListener('click', (e) => { if (e.target === $('modalConfig')) cerrarModal('modalConfig'); });
+
+  $('btnClientes').addEventListener('click', abrirClientes);
+  $('cliCerrar').addEventListener('click', () => cerrarModal('modalClientes'));
+  $('cliSave').addEventListener('click', guardarCliente);
+  $('cliCancelEdit').addEventListener('click', limpiarFormCliente);
+  $('modalClientes').addEventListener('click', (e) => { if (e.target === $('modalClientes')) cerrarModal('modalClientes'); });
+  $('cliTbody').addEventListener('click', (e) => {
+    const ed = e.target.getAttribute('data-cli-edit');
+    const dl = e.target.getAttribute('data-cli-del');
+    if (ed) editarCliente(ed);
+    if (dl) eliminarCliente(dl);
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modalAbierto) cerrarModal(modalAbierto);
+  });
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
