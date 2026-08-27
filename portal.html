@@ -211,6 +211,9 @@ function fmtFecha(iso) {
 function escapeHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 }
+function turnoTexto(turno) {
+  return { dia: 'Turno día', noche: 'Turno noche', ambos: 'Turno día + noche' }[turno] || '';
+}
 
 function neto(l) {
   switch (l.t) {
@@ -271,7 +274,7 @@ function seccionHTML(titulo, lineas, esArriendo) {
   const filas = lineas.map(l => {
     const celdas = esArriendo
       ? [
-          `<td class="px-4 py-3">${escapeHtml(l.d)}</td>`,
+          `<td class="px-4 py-3">${escapeHtml(l.d)}${l.tu ? `<span class="ml-2 inline-block text-[10px] px-2 py-0.5 rounded-full bg-accentsoft text-accent">${escapeHtml(turnoTexto(l.tu))}</span>` : ''}</td>`,
           `<td class="px-3 py-3 num text-muted whitespace-nowrap">${fmtFecha(l.f)}</td>`,
           `<td class="px-3 py-3 num text-right whitespace-nowrap">${l.am === 'dia' ? '—' : fmtMoney(l.vm)}</td>`,
           `<td class="px-3 py-3 num text-right whitespace-nowrap">${l.am === 'dia' ? fmtNum(l.dt, 0) : fmtNum(l.dt, 0) + ' de ' + fmtNum(l.db, 0)}</td>`,
@@ -497,7 +500,7 @@ function generarPDF() {
 
     const body = lineas.map(l => {
       const fila = esArriendo
-        ? [l.d, fmtFecha(l.f), l.am === 'dia' ? '—' : fmtMoney(l.vm), l.am === 'dia' ? fmtNum(l.dt, 0) : fmtNum(l.dt, 0) + ' de ' + fmtNum(l.db, 0), fmtMoney(valorUnit(l)), fmtMoney(neto(l))]
+        ? [l.d ? `${l.d} — ${turnoTexto(l.tu)}` : (l.tu ? turnoTexto(l.tu) : ''), fmtFecha(l.f), l.am === 'dia' ? '—' : fmtMoney(l.vm), l.am === 'dia' ? fmtNum(l.dt, 0) : fmtNum(l.dt, 0) + ' de ' + fmtNum(l.db, 0), fmtMoney(valorUnit(l)), fmtMoney(neto(l))]
         : [fmtFecha(l.f), l.r || '—', l.d, l.s || '—', cantidad(l), fmtMoney(valorUnit(l)), fmtMoney(neto(l))];
       if (hayIva) fila.push(fmtMoney(iva(l)), fmtMoney(total(l)));
       return fila;

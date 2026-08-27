@@ -57,7 +57,7 @@
   <header class="border-b border-line bg-white/80 backdrop-blur sticky top-0 z-20">
     <div class="max-w-7xl mx-auto px-5 py-3 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-lg bg-ink flex items-center justify-center">
+        <div class="w-9 h-9 rounded-lg bg-ink flex items-center justify-center" aria-hidden="true">
           <span class="font-display text-white text-lg leading-none">R</span>
         </div>
         <div class="leading-tight">
@@ -66,7 +66,7 @@
         </div>
       </div>
       <div class="flex items-center gap-2">
-        <span id="storeBadge" class="hidden sm:inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-full border"></span>
+        <span id="storeBadge" class="hidden sm:inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-full border" role="status"></span>
         <button id="btnClientes" class="text-sm font-medium px-3.5 py-2 rounded-lg border border-line hover:border-ink hover:bg-paper transition">
           Clientes
         </button>
@@ -167,6 +167,7 @@
               <button type="button" data-arr="mes" class="arr-btn flex-1 py-2 font-medium transition">Valor mes proporcional</button>
               <button type="button" data-arr="dia" class="arr-btn flex-1 py-2 font-medium transition border-l border-line">Valor por día</button>
             </div>
+
             <div class="grid grid-cols-3 gap-4">
               <div id="wrapValorMes">
                 <label class="block text-xs font-medium text-muted mb-1" for="fValorMes">Valor mes</label>
@@ -190,7 +191,30 @@
                        class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent bg-white text-sm num" />
               </div>
             </div>
-            <p id="hintArriendo" class="text-[11px] text-muted mt-2"></p>
+
+            <!-- Turno (solo etiqueta informativa) y periodo por fechas -->
+            <div class="grid grid-cols-3 gap-4 pt-1">
+              <div>
+                <label class="block text-xs font-medium text-muted mb-1" for="fTurno">Turno</label>
+                <select id="fTurno" class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent bg-white text-sm">
+                  <option value="dia">Día</option>
+                  <option value="noche">Noche</option>
+                  <option value="ambos">Día + Noche</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-muted mb-1" for="fArrDesde">Desde</label>
+                <input id="fArrDesde" type="date"
+                       class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent bg-white text-sm num" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-muted mb-1" for="fArrHasta">Hasta</label>
+                <input id="fArrHasta" type="date"
+                       class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent bg-white text-sm num" />
+              </div>
+            </div>
+
+            <p id="hintArriendo" class="text-[11px] text-muted mt-2" aria-live="polite"></p>
           </div>
 
           <!-- Campos: por horas -->
@@ -218,7 +242,7 @@
 
         <div class="flex flex-wrap items-center justify-between gap-3 mt-5">
           <div class="text-sm text-muted">
-            Neto: <span id="preview" class="font-semibold text-ink num">—</span>
+            Neto: <span id="preview" class="font-semibold text-ink num" aria-live="polite">—</span>
             <span id="previewIva" class="hidden"> · Con <span id="previewIvaLabel">IVA</span>: <span id="previewTotal" class="font-semibold text-ink num">—</span></span>
           </div>
           <button type="submit" id="btnGuardar" class="bg-accent text-white text-sm font-semibold px-5 py-2.5 rounded-lg hover:bg-[#0a6a55] transition">
@@ -264,7 +288,7 @@
 
           <div class="pt-3 border-t border-white/15">
             <div class="text-[11px] text-white/50">Total a facturar</div>
-            <div id="sumMonto" class="font-display text-3xl text-accentsoft num">—</div>
+            <div id="sumMonto" class="font-display text-3xl text-accentsoft num" aria-live="polite">—</div>
           </div>
         </div>
 
@@ -347,18 +371,18 @@
       </div>
 
       <div class="tbl-wrap overflow-x-auto">
-        <table class="w-full text-sm">
+        <table class="w-full text-sm" aria-label="Historial de movimientos del período">
           <thead>
             <tr class="text-left text-muted border-b border-line bg-paper/60">
-              <th class="px-5 py-3 font-medium">Fecha</th>
-              <th class="px-3 py-3 font-medium">N° Rep.</th>
-              <th class="px-3 py-3 font-medium">Cliente</th>
-              <th class="px-3 py-3 font-medium">Observaciones</th>
-              <th class="px-3 py-3 font-medium">Solicitante</th>
-              <th class="px-3 py-3 font-medium text-right">Detalle</th>
-              <th class="px-3 py-3 font-medium text-right">Neto</th>
-              <th class="px-3 py-3 font-medium text-right">Total c/IVA</th>
-              <th class="px-5 py-3 font-medium text-right"></th>
+              <th class="px-5 py-3 font-medium" scope="col">Fecha</th>
+              <th class="px-3 py-3 font-medium" scope="col">N° Rep.</th>
+              <th class="px-3 py-3 font-medium" scope="col">Cliente</th>
+              <th class="px-3 py-3 font-medium" scope="col">Observaciones</th>
+              <th class="px-3 py-3 font-medium" scope="col">Solicitante</th>
+              <th class="px-3 py-3 font-medium text-right" scope="col">Detalle</th>
+              <th class="px-3 py-3 font-medium text-right" scope="col">Neto</th>
+              <th class="px-3 py-3 font-medium text-right" scope="col">Total c/IVA</th>
+              <th class="px-5 py-3 font-medium text-right" scope="col"></th>
             </tr>
           </thead>
           <tbody id="tbody"></tbody>
@@ -378,9 +402,9 @@
   </main>
 
   <!-- ====================== MODAL: DATOS DEL EMISOR ====================== -->
-  <div id="modalConfig" class="modal hidden fixed inset-0 z-30 bg-ink/40 backdrop-blur-sm items-center justify-center p-4 overflow-y-auto">
+  <div id="modalConfig" role="dialog" aria-modal="true" aria-labelledby="tituloConfig" class="modal hidden fixed inset-0 z-30 bg-ink/40 backdrop-blur-sm items-center justify-center p-4 overflow-y-auto">
     <div class="bg-white rounded-2xl w-full max-w-md p-6 my-8">
-      <h3 class="font-display text-lg text-ink mb-1">Datos del emisor</h3>
+      <h3 id="tituloConfig" class="font-display text-lg text-ink mb-1">Datos del emisor</h3>
       <p class="text-xs text-muted mb-5">Estos datos aparecen en el encabezado del PDF que adjuntas a tus facturas.</p>
       <div class="space-y-3">
         <div>
@@ -480,10 +504,10 @@
   </div>
 
   <!-- ====================== MODAL: CLIENTES ====================== -->
-  <div id="modalClientes" class="modal hidden fixed inset-0 z-30 bg-ink/40 backdrop-blur-sm items-center justify-center p-4 overflow-y-auto">
+  <div id="modalClientes" role="dialog" aria-modal="true" aria-labelledby="tituloClientes" class="modal hidden fixed inset-0 z-30 bg-ink/40 backdrop-blur-sm items-center justify-center p-4 overflow-y-auto">
     <div class="bg-white rounded-2xl w-full max-w-2xl p-6 my-8">
       <div class="flex items-center justify-between mb-1">
-        <h3 class="font-display text-lg text-ink">Clientes</h3>
+        <h3 id="tituloClientes" class="font-display text-lg text-ink">Clientes</h3>
         <button id="cliCancelEdit" class="hidden text-xs text-muted hover:text-danger">Cancelar edición</button>
       </div>
       <p class="text-xs text-muted mb-5">Guarda RUT y dirección de cada cliente: aparecen en el bloque «Facturar a» del PDF. Las tarifas por defecto se autocompletan al registrar un movimiento o un arriendo.</p>
@@ -639,6 +663,9 @@ function migrarActividad(a) {
     valorDia: Number(a.valorDia) || 0,
     diasBase: Number(a.diasBase) || 30,
     diasTrab: Number(a.diasTrab) || 0,
+    turno: ['dia', 'noche', 'ambos'].includes(a.turno) ? a.turno : 'dia',
+    arrDesde: String(a.arrDesde || ''),
+    arrHasta: String(a.arrHasta || ''),
     horas: Number(a.horas) || 0,
     tarifa: Number(a.tarifa) || 0,
     monto: Number(a.monto) || 0,
@@ -820,12 +847,19 @@ function cantidadTexto(a) {
     default:         return '1';
   }
 }
+/* Etiqueta legible del turno del arriendo (no cambia el precio). */
+function turnoTexto(turno) {
+  return { dia: 'Turno día', noche: 'Turno noche', ambos: 'Turno día + noche' }[turno] || 'Turno día';
+}
 function detalleTexto(a) {
   switch (a.tipo) {
     case 'viajes':   return `${fmtNum(a.cantidad, 0)} viaje(s) × ${fmtMoney(a.valorViaje)}`;
-    case 'arriendo': return a.arriendoModo === 'dia'
-      ? `${fmtNum(a.diasTrab, 0)} día(s) × ${fmtMoney(a.valorDia)}`
-      : `${fmtNum(a.diasTrab, 0)} de ${fmtNum(a.diasBase, 0)} días × ${fmtMoney(a.valorMes)}/mes`;
+    case 'arriendo': return [
+      a.arriendoModo === 'dia'
+        ? `${fmtNum(a.diasTrab, 0)} día(s) × ${fmtMoney(a.valorDia)}`
+        : `${fmtNum(a.diasTrab, 0)} de ${fmtNum(a.diasBase, 0)} días × ${fmtMoney(a.valorMes)}/mes`,
+      turnoTexto(a.turno),
+    ].join(' · ');
     case 'horas':    return `${fmtNum(a.horas)} h × ${fmtMoney(a.tarifa)}`;
     case 'fijo':     return 'Precio fijo';
     default:         return '';
@@ -848,37 +882,39 @@ function sugerirValor(nombreCliente, campo) {
   return null;
 }
 
+/* Al elegir el cliente se rellenan todas sus tarifas (o las del emisor por
+   defecto) en el formulario, para no escribirlas a mano. Si el cliente no
+   tiene un valor, se respeta lo que haya en el campo. */
 function autocompletarValores() {
   const cli = $('fCliente').value;
+  const c = buscarCliente(cli);
 
-  const aplicar = (inputId, hintId, sug, etiqueta) => {
-    const hint = $(hintId);
-    if (!sug) { hint.classList.add('hidden'); return; }
-    if (!$(inputId).value) $(inputId).value = sug.valor;
-    hint.textContent = sug.origen === 'cliente'
-      ? `${etiqueta} guardado para este cliente.`
-      : `${etiqueta} por defecto del emisor.`;
-    hint.classList.remove('hidden');
+  const rellenar = (inputId, valor) => {
+    if (valor > 0) $(inputId).value = valor;
   };
 
-  if (tipoCobro === 'viajes') {
-    aplicar('fValorViaje', 'hintViaje', sugerirValor(cli, 'valorViaje'), 'Costo por viaje');
-  } else { $('hintViaje').classList.add('hidden'); }
+  // Valor por viaje y tarifa de horas: cliente primero, luego emisor.
+  const vViaje = (c && Number(c.valorViaje) > 0) ? Number(c.valorViaje) : (Number(emisor.valorViaje) || 0);
+  const vHora  = (c && Number(c.tarifa)    > 0) ? Number(c.tarifa)    : (Number(emisor.tarifa)    || 0);
+  const vDia   = (c && Number(c.arriendoDia) > 0) ? Number(c.arriendoDia) : (Number(emisor.arriendoDia) || 0);
+  const vMes   = (c && Number(c.valorMes)   > 0) ? Number(c.valorMes)   : (Number(emisor.valorMes)  || 0);
 
-  if (tipoCobro === 'horas') {
-    aplicar('fTarifa', 'hintTarifa', sugerirValor(cli, 'tarifa'), 'Valor hora');
-  } else { $('hintTarifa').classList.add('hidden'); }
+  rellenar('fValorViaje', vViaje);
+  rellenar('fTarifa', vHora);
+  rellenar('fValorDia', vDia);
+  rellenar('fValorMes', vMes);
 
   if (tipoCobro === 'arriendo') {
-    if (!$('fDiasBase').value) $('fDiasBase').value = Number(emisor.diasBase) || 30;
-    if (arriendoModo === 'dia') {
-      aplicar('fValorDia', 'hintArriendoDia', sugerirValor(cli, 'arriendoDia'), 'Arriendo por día');
-    } else {
-      $('hintArriendoDia').classList.add('hidden');
-      const c = buscarCliente(cli);
-      if (!$('fValorMes').value && c && Number(c.valorMes) > 0) $('fValorMes').value = c.valorMes;
-    }
-  } else { $('hintArriendoDia').classList.add('hidden'); }
+    rellenar('fDiasBase', Number(emisor.diasBase) || 30);
+  }
+
+  // Indicador de origen de las tarifas.
+  $('hintViaje').classList.toggle('hidden', vViaje <= 0);
+  $('hintTarifa').classList.toggle('hidden', vHora <= 0);
+  if (vViaje > 0) $('hintViaje').textContent = c ? 'Tarifas de este cliente.' : 'Tarifas por defecto del emisor.';
+  if (vHora > 0) $('hintTarifa').textContent = c ? 'Tarifas de este cliente.' : 'Tarifas por defecto del emisor.';
+  $('hintArriendoDia').classList.toggle('hidden', vDia <= 0);
+
   actualizarPreview();
 }
 
@@ -895,8 +931,8 @@ function renderClientes() {
       <td class="px-4 py-2.5 text-right num">${Number(c.valorViaje) > 0 ? fmtMoney(c.valorViaje) : '—'}</td>
       <td class="px-4 py-2.5 text-right num">${Number(c.arriendoDia) > 0 ? fmtMoney(c.arriendoDia) : '—'}</td>
       <td class="px-4 py-2.5 text-right whitespace-nowrap">
-        <button data-cli-edit="${escapeAttr(c.id)}" class="text-xs text-muted hover:text-accent px-2 py-1">Editar</button>
-        <button data-cli-del="${escapeAttr(c.id)}" class="text-xs text-muted hover:text-danger px-2 py-1">Eliminar</button>
+        <button data-cli-edit="${escapeAttr(c.id)}" aria-label="Editar cliente ${escapeAttr(c.nombre)}" class="text-xs text-muted hover:text-accent px-2 py-1">Editar</button>
+        <button data-cli-del="${escapeAttr(c.id)}"  aria-label="Eliminar cliente ${escapeAttr(c.nombre)}" class="text-xs text-muted hover:text-danger px-2 py-1">Eliminar</button>
       </td>`;
     tb.appendChild(tr);
   });
@@ -1124,8 +1160,8 @@ function render() {
       <td class="px-3 py-3 text-right font-semibold num whitespace-nowrap">${fmtMoney(netoActividad(a))}</td>
       <td class="px-3 py-3 text-right num whitespace-nowrap ${hayIva ? 'text-muted' : 'text-muted/40'}">${hayIva ? fmtMoney(totalActividad(a)) : '—'}</td>
       <td class="px-5 py-3 text-right whitespace-nowrap">
-        <button data-edit="${escapeAttr(a.id)}" class="text-xs text-muted hover:text-accent px-2 py-1">Editar</button>
-        <button data-del="${escapeAttr(a.id)}"  class="text-xs text-muted hover:text-danger px-2 py-1">Eliminar</button>
+        <button data-edit="${escapeAttr(a.id)}" aria-label="Editar movimiento del ${escapeAttr(fmtFecha(a.fecha))}" class="text-xs text-muted hover:text-accent px-2 py-1">Editar</button>
+        <button data-del="${escapeAttr(a.id)}"  aria-label="Eliminar movimiento del ${escapeAttr(fmtFecha(a.fecha))}" class="text-xs text-muted hover:text-danger px-2 py-1">Eliminar</button>
       </td>`;
     tbody.appendChild(tr);
   };
@@ -1213,8 +1249,8 @@ function setArriendoModo(m) {
   $('wrapDiasBase').classList.toggle('hidden', arriendoModo !== 'mes');
   $('wrapValorDia').classList.toggle('hidden', arriendoModo !== 'dia');
   $('hintArriendo').textContent = arriendoModo === 'dia'
-    ? 'Neto = valor por día × días trabajados.'
-    : 'El valor por día se calcula como valor mes ÷ días del mes, sin redondear (igual que la planilla).';
+    ? 'Neto = valor por día × días trabajados. Puedes escribir los días o fijar Desde/Hasta.'
+    : 'Neto = valor mes ÷ días del mes × días trabajados (sin redondear). Fija Desde/Hasta para calcular los días automáticamente.';
   actualizarPreview();
 }
 
@@ -1246,13 +1282,37 @@ function actividadDelFormulario() {
     valorDia: Number($('fValorDia').value) || 0,
     diasBase: Number($('fDiasBase').value) || 0,
     diasTrab: Number($('fDiasTrab').value) || 0,
+    turno: $('fTurno') ? $('fTurno').value : 'dia',
+    arrDesde: $('fArrDesde').value,
+    arrHasta: $('fArrHasta').value,
     horas: Number($('fHoras').value) || 0,
     tarifa: Number($('fTarifa').value) || 0,
     monto: Number($('fMonto').value) || 0,
   };
 }
 
+/* Días entre dos fechas ISO inclusive (entrega al menos 1 si coinciden). */
+function diasEntreISO(desde, hasta) {
+  if (!desde || !hasta) return 0;
+  const d = new Date(desde + 'T00:00:00');
+  const h = new Date(hasta + 'T00:00:00');
+  if (isNaN(d) || isNaN(h)) return 0;
+  if (h < d) return 0;
+  return Math.round((h - d) / 86400000) + 1;
+}
+
+/* Calcula los días trabajados del arriendo desde el rango de fechas si está
+   definido; si no, usa el campo manual. */
+function diasArriendoDelFormulario() {
+  if (arriendoModo === 'mes') {
+    const auto = diasEntreISO($('fArrDesde').value, $('fArrHasta').value);
+    if (auto > 0) return auto;
+  }
+  return Number($('fDiasTrab').value) || 0;
+}
+
 function actualizarPreview() {
+  if (tipoCobro === 'arriendo') $('fDiasTrab').value = diasArriendoDelFormulario();
   const neto = netoActividad(actividadDelFormulario());
   $('preview').textContent = neto > 0 ? fmtMoney(neto) : '—';
   const pct = pctIva();
@@ -1269,6 +1329,9 @@ function actualizarPreview() {
 function limpiarForm() {
   ['fCliente','fDescripcion','fCategoria','fSolicitante','fCantidad','fValorViaje','fValorMes','fValorDia','fDiasTrab','fHoras','fTarifa','fMonto']
     .forEach(id => $(id).value = '');
+  if ($('fTurno')) $('fTurno').value = 'dia';
+  $('fArrDesde').value = '';
+  $('fArrHasta').value = '';
   setArriendoModo('mes');
   $('hintArriendoDia').classList.add('hidden');
   $('fFecha').value = hoyISO();
@@ -1297,6 +1360,9 @@ function guardar() {
     const dup = actividades.find(a => a.id !== editId && a.cliente === cliente && a.reporte === reporte);
     if (dup && !confirm(`Ya existe un reporte N° ${reporte} para ${cliente} (${fmtFecha(dup.fecha)}). ¿Guardar de todos modos?`)) return;
   }
+
+  // Para el arriendo, los días trabajados se toman del periodo (desde→hasta).
+  if (tipoCobro === 'arriendo') $('fDiasTrab').value = diasArriendoDelFormulario();
 
   const base = {
     cliente, fecha, descripcion, reporte,
@@ -1340,6 +1406,9 @@ function editar(id) {
   $('fValorDia').value = a.valorDia || '';
   $('fDiasBase').value = a.diasBase || 30;
   $('fDiasTrab').value = a.diasTrab || '';
+  if ($('fTurno')) $('fTurno').value = a.turno || 'dia';
+  $('fArrDesde').value = a.arrDesde || '';
+  $('fArrHasta').value = a.arrHasta || '';
   $('fHoras').value = a.horas || '';
   $('fTarifa').value = a.tarifa || '';
   $('fMonto').value = a.monto || '';
@@ -1399,11 +1468,69 @@ function isoDesdeTexto(txt, anio) {
   return `${anio}-${String(mes).padStart(2, '0')}-${String(Number(m[1])).padStart(2, '0')}`;
 }
 
+/* Extrae el par (desde, hasta) de un texto como "24 julio al 08 agosto".
+   Si el mes de la fecha final es anterior al inicial (ej. "28 dic al 02 ene"),
+   asume que cruza de año y sube en 1 el año de la fecha final. */
+function isoRangoDesdeTexto(txt, anio) {
+  const n = normalizar(txt);
+  const m = n.match(
+    /(\d{1,2})\s*(?:de\s*)?([a-z]+)(?:\s*(?:al|y|a|hasta)\s*)?(\d{1,2})?\s*(?:de\s*)?([a-z]+)?/
+  );
+  if (!m) return { desde: '', hasta: '' };
+  const desde = isoDesdeTexto(txt, anio);
+  const diaFin = m[3] ? Number(m[3]) : null;
+  const mesFinNombre = m[4];
+  const mesFin = mesFinNombre ? MESES_ES[mesFinNombre] : null;
+  let hasta = '';
+  if (diaFin && mesFin) {
+    const mesInicio = m[2] ? (MESES_ES[m[2]] || 1) : 1;
+    const anioFin = mesFin < mesInicio ? anio + 1 : anio;
+    hasta = `${anioFin}-${String(mesFin).padStart(2, '0')}-${String(diaFin).padStart(2, '0')}`;
+  }
+  return { desde, hasta };
+}
+
+/* Detecta el turno en un texto libre ("dia", "noche", "dia y noche"...). */
+function turnoDesdeTexto(txt) {
+  const n = normalizar(txt);
+  const tieneNoche = n.includes('noche');
+  const tieneDia = n.includes('dia');
+  if (tieneNoche && tieneDia) return 'ambos';
+  if (tieneNoche) return 'noche';
+  if (tieneDia) return 'dia';
+  return '';
+}
+
 function num(v) {
-  if (typeof v === 'number') return v;
-  const s = String(v ?? '').replace(/[^0-9,.\-]/g, '').replace(/\.(?=\d{3}\b)/g, '').replace(',', '.');
-  const n = Number(s);
-  return isFinite(n) ? n : 0;
+  if (typeof v === 'number') return isFinite(v) ? v : 0;
+  let s = String(v ?? '').trim();
+  if (!s) return 0;
+  const negativo = s.startsWith('-');
+  s = s.replace(/[^0-9.,]/g, '');
+  if (!s) return 0;
+
+  const ultDot = s.lastIndexOf('.');
+  const ultComa = s.lastIndexOf(',');
+  let val;
+  if (ultDot !== -1 && ultComa !== -1) {
+    // El que aparece más al final es el separador decimal; el otro es miles.
+    val = ultComa > ultDot ? s.replace(/\./g, '').replace(',', '.')
+                           : s.replace(/,/g, '');
+  } else if (ultComa !== -1) {
+    val = esSeparadorMiles(s, ',') ? s.replace(/,/g, '') : s.replace(/,/g, '.');
+  } else if (ultDot !== -1) {
+    val = esSeparadorMiles(s, '.') ? s.replace(/\./g, '') : s;
+  } else {
+    val = s;
+  }
+  const n = Number(val);
+  return (isFinite(n) ? n : 0) * (negativo ? -1 : 1);
+}
+
+/* Un separador repetido (o con un último grupo de 3 dígitos) suele ser de miles. */
+function esSeparadorMiles(s, sep) {
+  const grupo = s.split(sep);
+  return grupo.length > 2 || grupo[grupo.length - 1].length === 3;
 }
 
 /* Busca la fila de encabezados y devuelve un mapa nombre-normalizado -> índice. */
@@ -1493,13 +1620,18 @@ function importarExcel(file) {
           if (!valorMes || !dias) continue;
           const obs = iObs >= 0 ? String(f[iObs] ?? '').trim() : '';
           const turnos = iTurnos >= 0 ? String(f[iTurnos] ?? '').trim() : '';
+          const rango = isoRangoDesdeTexto(obs, anio);
+          const turno = turnoDesdeTexto(turnos) || turnoDesdeTexto(obs) || 'dia';
           nuevas.push({
             tipo: 'arriendo',
-            fecha: isoDesdeTexto(obs, anio) || `${mesReferencia()}-01`,
+            fecha: rango.desde || isoDesdeTexto(obs, anio) || `${mesReferencia()}-01`,
             reporte: '',
             valorMes,
             diasBase: (iBase >= 0 ? num(f[iBase]) : 0) || 30,
             diasTrab: dias,
+            turno,
+            arrDesde: rango.desde,
+            arrHasta: rango.hasta,
             descripcion: [turnos, obs].filter(Boolean).join(' — '),
             solicitante: '',
             categoria: 'Arriendo de equipo',
@@ -1522,9 +1654,18 @@ function importarExcel(file) {
     const cliente = (prompt(`Se encontraron ${nuevas.length} línea(s).\n\n¿A qué cliente se facturan?`, sugerido) || '').trim();
     if (!cliente) return;
 
-    // No duplicar reportes ya cargados para ese cliente.
-    const existentes = new Set(actividades.filter(a => a.cliente === cliente && a.reporte).map(a => a.reporte));
-    const aInsertar = nuevas.filter(n => !(n.reporte && existentes.has(n.reporte)));
+    // No duplicar reportes ya cargados para ese cliente. Se compara por N°
+    // de reporte + fecha y, si el reporte viene vacío, por fecha + descripción.
+    const claves = {
+      rep: new Set(actividades.filter(a => a.cliente === cliente && a.reporte)
+        .map(a => a.reporte + '|' + a.fecha)),
+      sin: new Set(actividades.filter(a => a.cliente === cliente && !a.reporte)
+        .map(a => a.fecha + '|' + normalizar(a.descripcion))),
+    };
+    const esDuplicado = (n) => n.reporte
+      ? claves.rep.has(n.reporte + '|' + n.fecha)
+      : claves.sin.has(n.fecha + '|' + normalizar(n.descripcion));
+    const aInsertar = nuevas.filter(n => !esDuplicado(n));
     const omitidas = nuevas.length - aInsertar.length;
 
     if (!aInsertar.length) {
@@ -1693,14 +1834,17 @@ function generarPDF() {
   function tablaArriendo(grupo, startY) {
     const head = ['Descripción'];
     if (variosClientes) head.push('Cliente');
-    head.push('Desde', 'Valor mes', 'Días', 'Valor día', 'Neto');
+    head.push('Desde → Hasta', 'Valor mes', 'Días', 'Valor día', 'Neto');
     if (hayIva) head.push(emisor.ivaNombre || 'IVA', 'Total c/IVA');
 
     const body = grupo.slice().sort((a, b) => (a.fecha < b.fecha ? -1 : 1)).map(a => {
-      const fila = [a.descripcion];
+      const turno = turnoTexto(a.turno);
+      const fila = [a.descripcion ? `${a.descripcion} — ${turno}` : turno];
       if (variosClientes) fila.push(a.cliente);
+      const desde = a.arrDesde || a.fecha;
+      const hasta = a.arrHasta || '';
       fila.push(
-        fmtFecha(a.fecha),
+        hasta ? `${fmtFecha(desde)} → ${fmtFecha(hasta)}` : fmtFecha(desde),
         a.arriendoModo === 'dia' ? '—' : fmtMoney(a.valorMes),
         a.arriendoModo === 'dia' ? fmtNum(a.diasTrab, 0) : `${fmtNum(a.diasTrab, 0)} de ${fmtNum(a.diasBase, 0)}`,
         fmtMoney(valorUnitario(a)),
@@ -1725,9 +1869,9 @@ function generarPDF() {
 
     const i0 = variosClientes ? 1 : 0;
     const cols = {};
-    cols[0] = { cellWidth: hayIva ? (variosClientes ? 180 : 250) : 300 };
-    if (variosClientes) cols[1] = { cellWidth: 88 };
-    cols[i0 + 1] = { cellWidth: 56 };
+    cols[0] = { cellWidth: hayIva ? (variosClientes ? 150 : 205) : 250 };
+    if (variosClientes) cols[1] = { cellWidth: 72 };
+    cols[i0 + 1] = { cellWidth: hayIva ? 92 : 88 };
     cols[i0 + 2] = { cellWidth: 74, halign: 'right' };
     cols[i0 + 3] = { cellWidth: 62, halign: 'right' };
     cols[i0 + 4] = { cellWidth: 64, halign: 'right', textColor: muted };
@@ -1819,11 +1963,15 @@ function generarPDF() {
   // El arriendo va arriba y los movimientos abajo.
   if (secciones.arriendo.length) {
     if (dosSecciones) y = tituloSeccion('Arriendo de equipos', y + 4);
+    else y = tituloSeccion('Arriendo de equipos', y);
     y = tablaArriendo(secciones.arriendo, y) + (dosSecciones ? 26 : 0);
   }
   if (secciones.movimientos.length) {
     if (dosSecciones) {
       if (y + 90 > H - 52) { doc.addPage(); y = 52; }
+      y = tituloSeccion('Movimientos', y);
+    } else {
+      if (y + 70 > H - 52) { doc.addPage(); y = 52; }
       y = tituloSeccion('Movimientos', y);
     }
     y = tablaMovimientos(secciones.movimientos, y);
@@ -1831,7 +1979,7 @@ function generarPDF() {
 
   // ------------------------------------------------------- total general
   const t = calcularTotales(lista);
-  if (dosSecciones) {
+  {
     let by = y + 18;
     const alto = hayIva ? 54 : 34;
     if (by + alto > H - 52) { doc.addPage(); by = 52; }
@@ -1920,6 +2068,7 @@ function datosPortal(lista) {
     if (a.tipo === 'viajes') { o.c = a.cantidad; o.v = a.valorViaje; }
     else if (a.tipo === 'arriendo') {
       o.dt = a.diasTrab;
+      o.tu = a.turno;
       if (a.arriendoModo === 'dia') { o.am = 'dia'; o.vd = a.valorDia; }
       else { o.vm = a.valorMes; o.db = a.diasBase; }
     }
@@ -1998,10 +2147,15 @@ function exportarCSV() {
     const s = String(v ?? '');
     return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   };
-  const n = (v) => String(Number(v) || 0).replace('.', ',');
+  // Valor con hasta 2 decimales y coma decimal (para abrir en Excel es-*).
+  const n = (v) => {
+    const x = Number(v) || 0;
+    const s = String(Math.round(x * 100) / 100);
+    return s.replace('.', ',');
+  };
   const TIPOS = { viajes: 'Por viajes', arriendo: 'Arriendo', horas: 'Por horas', fijo: 'Precio fijo' };
 
-  const cabecera = ['Sección','Fecha','N° Reporte','Cliente','RUT cliente','Observaciones','Solicitante','Categoría','Tipo','Cantidad','Valor unitario','Neto','IVA','Total c/IVA'];
+  const cabecera = ['Sección','Fecha','N° Reporte','Cliente','RUT cliente','Observaciones','Turno','Solicitante','Categoría','Tipo','Cantidad','Valor unitario','Neto','IVA','Total c/IVA'];
   const sec = porSecciones(lista);
   const ordenada = [
     ...sec.arriendo.slice().sort((a, b) => (a.fecha < b.fecha ? -1 : 1)),
@@ -2012,29 +2166,31 @@ function exportarCSV() {
     return [
       a.tipo === 'arriendo' ? 'Arriendo de equipos' : 'Movimientos',
       a.fecha, a.reporte || '', a.cliente, c ? (c.rut || '') : '',
-      a.descripcion, a.solicitante || '', a.categoria || '',
+      a.descripcion,
+      a.tipo === 'arriendo' ? turnoTexto(a.turno) : '',
+      a.solicitante || '', a.categoria || '',
       TIPOS[a.tipo] || a.tipo,
       a.tipo === 'viajes' ? n(a.cantidad) : (a.tipo === 'horas' ? n(a.horas) : (a.tipo === 'arriendo' ? n(a.diasTrab) : '1')),
-      a.tipo === 'fijo' ? '' : n(Math.round(valorUnitario(a))),
-      n(Math.round(netoActividad(a))),
-      n(Math.round(ivaActividad(a))),
-      n(Math.round(totalActividad(a))),
+      a.tipo === 'fijo' ? '' : n(valorUnitario(a)),
+      n(netoActividad(a)),
+      n(ivaActividad(a)),
+      n(totalActividad(a)),
     ].map(esc).join(sep);
   });
 
   const t = calcularTotales(lista);
   const sub = (titulo, grupo) => {
     const g = calcularTotales(grupo);
-    return [titulo, '', '', '', '', '', '', '', '', g.viajes ? n(g.viajes) : n(g.dias), '',
-      n(Math.round(g.neto)), n(Math.round(g.impuesto)), n(Math.round(g.total))].map(esc).join(sep);
+    return [titulo, '', '', '', '', '', '', '', '', '', g.viajes ? n(g.viajes) : n(g.dias), '',
+      n(g.neto), n(g.impuesto), n(g.total)].map(esc).join(sep);
   };
   const totales = [''];
   if (sec.arriendo.length && sec.movimientos.length) {
     totales.push(sub('SUBTOTAL ARRIENDO', sec.arriendo));
     totales.push(sub('SUBTOTAL MOVIMIENTOS', sec.movimientos));
   }
-  totales.push(['TOTAL PERÍODO','','','','','','','','', n(t.viajes), '',
-    n(Math.round(t.neto)), n(Math.round(t.impuesto)), n(Math.round(t.total))].map(esc).join(sep));
+  totales.push(['TOTAL PERÍODO','','','','','','','','','', n(t.viajes), '',
+    n(t.neto), n(t.impuesto), n(t.total)].map(esc).join(sep));
 
   const csv = '﻿' + [cabecera.map(esc).join(sep), ...filas, ...totales].join('\r\n');
   descargarArchivo(`reporte-${slug(periodoTexto())}.csv`, csv, 'text/csv;charset=utf-8');
@@ -2125,9 +2281,10 @@ function cargarEjemplo() {
 
   actividades.push(migrarActividad({
     id: nuevoId(), creado: new Date().toISOString(),
-    cliente: CLIENTE, fecha: dia(1), reporte: '',
+    cliente: CLIENTE, fecha: '2026-07-24', reporte: '',
     descripcion: 'valor dos turno — 24 Julio al 08 Agosto', categoria: 'Arriendo de equipo',
     tipo: 'arriendo', valorMes: 6000000, diasBase: 30, diasTrab: 16,
+    turno: 'ambos', arrDesde: '2026-07-24', arrHasta: '2026-08-08',
   }));
 
   save();
@@ -2243,7 +2400,7 @@ function init() {
     setTipo(b.dataset.tipo);
     autocompletarValores();
   }));
-  ['fCantidad','fValorViaje','fValorMes','fValorDia','fDiasBase','fDiasTrab','fHoras','fTarifa','fMonto']
+  ['fCantidad','fValorViaje','fValorMes','fValorDia','fDiasBase','fDiasTrab','fHoras','fTarifa','fMonto','fArrDesde','fArrHasta','fTurno']
     .forEach(id => $(id).addEventListener('input', actualizarPreview));
   document.querySelectorAll('.arr-btn').forEach(b => b.addEventListener('click', () => {
     setArriendoModo(b.dataset.arr);
