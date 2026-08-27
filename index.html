@@ -168,32 +168,7 @@
               <button type="button" data-arr="dia" class="arr-btn flex-1 py-2 font-medium transition border-l border-line">Valor por día</button>
             </div>
 
-            <div class="grid grid-cols-3 gap-4">
-              <div id="wrapValorMes">
-                <label class="block text-xs font-medium text-muted mb-1" for="fValorMes">Valor mes</label>
-                <input id="fValorMes" type="number" min="0" step="1" placeholder="0"
-                       class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent bg-white text-sm num" />
-              </div>
-              <div id="wrapDiasBase">
-                <label class="block text-xs font-medium text-muted mb-1" for="fDiasBase">Días del mes</label>
-                <input id="fDiasBase" type="number" min="1" step="1" placeholder="30"
-                       class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent bg-white text-sm num" />
-              </div>
-              <div id="wrapValorDia" class="hidden">
-                <label class="block text-xs font-medium text-muted mb-1" for="fValorDia">Valor por día</label>
-                <input id="fValorDia" type="number" min="0" step="1" placeholder="0"
-                       class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent bg-white text-sm num" />
-                <p id="hintArriendoDia" class="hidden text-[11px] text-accent mt-1"></p>
-              </div>
-              <div>
-                <label class="block text-xs font-medium text-muted mb-1" for="fDiasTrab">Días trabajados</label>
-                <input id="fDiasTrab" type="number" min="0" step="1" placeholder="0"
-                       class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent bg-white text-sm num" />
-              </div>
-            </div>
-
-            <!-- Turno (solo etiqueta informativa) y periodo por fechas -->
-            <div class="grid grid-cols-3 gap-4 pt-1">
+            <div class="grid sm:grid-cols-3 gap-4">
               <div>
                 <label class="block text-xs font-medium text-muted mb-1" for="fTurno">Turno</label>
                 <select id="fTurno" class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent bg-white text-sm">
@@ -211,6 +186,21 @@
                 <label class="block text-xs font-medium text-muted mb-1" for="fArrHasta">Hasta</label>
                 <input id="fArrHasta" type="date"
                        class="w-full px-3 py-2.5 rounded-lg border border-line focus:border-accent bg-white text-sm num" />
+              </div>
+            </div>
+
+            <div class="grid sm:grid-cols-3 gap-4">
+              <div>
+                <div class="text-[11px] uppercase tracking-wider text-muted mb-1">Valor</div>
+                <div id="arrValor" class="text-sm font-semibold text-ink num">—</div>
+              </div>
+              <div>
+                <div class="text-[11px] uppercase tracking-wider text-muted mb-1">Días del mes</div>
+                <div id="arrDiasBase" class="text-sm font-semibold text-ink num">—</div>
+              </div>
+              <div>
+                <div class="text-[11px] uppercase tracking-wider text-muted mb-1">Días trabajados</div>
+                <div id="arrDiasTrab" class="text-sm font-semibold text-ink num">—</div>
               </div>
             </div>
 
@@ -889,31 +879,18 @@ function autocompletarValores() {
   const cli = $('fCliente').value;
   const c = buscarCliente(cli);
 
-  const rellenar = (inputId, valor) => {
-    if (valor > 0) $(inputId).value = valor;
-  };
-
   // Valor por viaje y tarifa de horas: cliente primero, luego emisor.
   const vViaje = (c && Number(c.valorViaje) > 0) ? Number(c.valorViaje) : (Number(emisor.valorViaje) || 0);
   const vHora  = (c && Number(c.tarifa)    > 0) ? Number(c.tarifa)    : (Number(emisor.tarifa)    || 0);
-  const vDia   = (c && Number(c.arriendoDia) > 0) ? Number(c.arriendoDia) : (Number(emisor.arriendoDia) || 0);
-  const vMes   = (c && Number(c.valorMes)   > 0) ? Number(c.valorMes)   : (Number(emisor.valorMes)  || 0);
 
-  rellenar('fValorViaje', vViaje);
-  rellenar('fTarifa', vHora);
-  rellenar('fValorDia', vDia);
-  rellenar('fValorMes', vMes);
-
-  if (tipoCobro === 'arriendo') {
-    rellenar('fDiasBase', Number(emisor.diasBase) || 30);
-  }
+  if (vViaje > 0) $('fValorViaje').value = vViaje;
+  if (vHora > 0) $('fTarifa').value = vHora;
 
   // Indicador de origen de las tarifas.
   $('hintViaje').classList.toggle('hidden', vViaje <= 0);
   $('hintTarifa').classList.toggle('hidden', vHora <= 0);
   if (vViaje > 0) $('hintViaje').textContent = c ? 'Tarifas de este cliente.' : 'Tarifas por defecto del emisor.';
   if (vHora > 0) $('hintTarifa').textContent = c ? 'Tarifas de este cliente.' : 'Tarifas por defecto del emisor.';
-  $('hintArriendoDia').classList.toggle('hidden', vDia <= 0);
 
   actualizarPreview();
 }
@@ -1245,12 +1222,6 @@ function setArriendoModo(m) {
     b.classList.toggle('text-white', on);
     b.classList.toggle('text-muted', !on);
   });
-  $('wrapValorMes').classList.toggle('hidden', arriendoModo !== 'mes');
-  $('wrapDiasBase').classList.toggle('hidden', arriendoModo !== 'mes');
-  $('wrapValorDia').classList.toggle('hidden', arriendoModo !== 'dia');
-  $('hintArriendo').textContent = arriendoModo === 'dia'
-    ? 'Neto = valor por día × días trabajados. Puedes escribir los días o fijar Desde/Hasta.'
-    : 'Neto = valor mes ÷ días del mes × días trabajados (sin redondear). Fija Desde/Hasta para calcular los días automáticamente.';
   actualizarPreview();
 }
 
@@ -1272,16 +1243,29 @@ function setTipo(t) {
   actualizarPreview();
 }
 
+/* Valor unitario del arriendo tomado de la tarifa del cliente (o del emisor),
+   según el modo elegido. */
+function valorArriendoFormulario() {
+  const cli = $('fCliente').value;
+  const c = buscarCliente(cli);
+  if (arriendoModo === 'dia') {
+    return (c && Number(c.arriendoDia) > 0) ? Number(c.arriendoDia) : (Number(emisor.arriendoDia) || 0);
+  }
+  return (c && Number(c.valorMes) > 0) ? Number(c.valorMes) : (Number(emisor.valorMes) || 0);
+}
+
+/* Días base del arriendo (configuración del emisor) o del cliente si lo tiene. */
+function diasBaseArriendoFormulario() {
+  const c = buscarCliente($('fCliente').value);
+  return Number(emisor.diasBase) || 30;
+}
+
 function actividadDelFormulario() {
-  return {
+  const base = {
     tipo: tipoCobro,
     cantidad: Number($('fCantidad').value) || 0,
     valorViaje: Number($('fValorViaje').value) || 0,
     arriendoModo: arriendoModo,
-    valorMes: Number($('fValorMes').value) || 0,
-    valorDia: Number($('fValorDia').value) || 0,
-    diasBase: Number($('fDiasBase').value) || 0,
-    diasTrab: Number($('fDiasTrab').value) || 0,
     turno: $('fTurno') ? $('fTurno').value : 'dia',
     arrDesde: $('fArrDesde').value,
     arrHasta: $('fArrHasta').value,
@@ -1289,6 +1273,18 @@ function actividadDelFormulario() {
     tarifa: Number($('fTarifa').value) || 0,
     monto: Number($('fMonto').value) || 0,
   };
+  if (tipoCobro === 'arriendo') {
+    base.valorMes = arriendoModo === 'mes' ? valorArriendoFormulario() : 0;
+    base.valorDia = arriendoModo === 'dia' ? valorArriendoFormulario() : 0;
+    base.diasBase = diasBaseArriendoFormulario();
+    base.diasTrab = diasEntreISO($('fArrDesde').value, $('fArrHasta').value);
+  } else {
+    base.valorMes = 0;
+    base.valorDia = 0;
+    base.diasBase = 0;
+    base.diasTrab = 0;
+  }
+  return base;
 }
 
 /* Días entre dos fechas ISO inclusive (entrega al menos 1 si coinciden). */
@@ -1303,16 +1299,18 @@ function diasEntreISO(desde, hasta) {
 
 /* Calcula los días trabajados del arriendo desde el rango de fechas si está
    definido; si no, usa el campo manual. */
-function diasArriendoDelFormulario() {
-  if (arriendoModo === 'mes') {
-    const auto = diasEntreISO($('fArrDesde').value, $('fArrHasta').value);
-    if (auto > 0) return auto;
-  }
-  return Number($('fDiasTrab').value) || 0;
-}
-
 function actualizarPreview() {
-  if (tipoCobro === 'arriendo') $('fDiasTrab').value = diasArriendoDelFormulario();
+  if (tipoCobro === 'arriendo') {
+    const a = actividadDelFormulario();
+    $('arrValor').textContent = arriendoModo === 'dia'
+      ? fmtMoney(a.valorDia) + ' /día'
+      : fmtMoney(a.valorMes) + ' /mes';
+    $('arrDiasBase').textContent = fmtNum(a.diasBase, 0);
+    $('arrDiasTrab').textContent = a.diasTrab > 0 ? fmtNum(a.diasTrab, 0) : '—';
+    $('hintArriendo').textContent = arriendoModo === 'dia'
+      ? 'Neto = valor por día × días trabajados. Fija Desde/Hasta para calcular los días.'
+      : 'Neto = valor mes ÷ días del mes × días trabajados (sin redondear).';
+  }
   const neto = netoActividad(actividadDelFormulario());
   $('preview').textContent = neto > 0 ? fmtMoney(neto) : '—';
   const pct = pctIva();
@@ -1327,15 +1325,13 @@ function actualizarPreview() {
 }
 
 function limpiarForm() {
-  ['fCliente','fDescripcion','fCategoria','fSolicitante','fCantidad','fValorViaje','fValorMes','fValorDia','fDiasTrab','fHoras','fTarifa','fMonto']
+  ['fCliente','fDescripcion','fCategoria','fSolicitante','fCantidad','fValorViaje','fHoras','fTarifa','fMonto']
     .forEach(id => $(id).value = '');
   if ($('fTurno')) $('fTurno').value = 'dia';
   $('fArrDesde').value = '';
   $('fArrHasta').value = '';
   setArriendoModo('mes');
-  $('hintArriendoDia').classList.add('hidden');
   $('fFecha').value = hoyISO();
-  $('fDiasBase').value = Number(emisor.diasBase) || 30;
   $('fReporte').value = siguienteReporte();
   $('hintViaje').classList.add('hidden');
   $('hintTarifa').classList.add('hidden');
@@ -1360,9 +1356,6 @@ function guardar() {
     const dup = actividades.find(a => a.id !== editId && a.cliente === cliente && a.reporte === reporte);
     if (dup && !confirm(`Ya existe un reporte N° ${reporte} para ${cliente} (${fmtFecha(dup.fecha)}). ¿Guardar de todos modos?`)) return;
   }
-
-  // Para el arriendo, los días trabajados se toman del periodo (desde→hasta).
-  if (tipoCobro === 'arriendo') $('fDiasTrab').value = diasArriendoDelFormulario();
 
   const base = {
     cliente, fecha, descripcion, reporte,
@@ -1402,10 +1395,6 @@ function editar(id) {
   $('fCantidad').value = a.cantidad || '';
   $('fValorViaje').value = a.valorViaje || '';
   setArriendoModo(a.arriendoModo || 'mes');
-  $('fValorMes').value = a.valorMes || '';
-  $('fValorDia').value = a.valorDia || '';
-  $('fDiasBase').value = a.diasBase || 30;
-  $('fDiasTrab').value = a.diasTrab || '';
   if ($('fTurno')) $('fTurno').value = a.turno || 'dia';
   $('fArrDesde').value = a.arrDesde || '';
   $('fArrHasta').value = a.arrHasta || '';
@@ -2400,7 +2389,7 @@ function init() {
     setTipo(b.dataset.tipo);
     autocompletarValores();
   }));
-  ['fCantidad','fValorViaje','fValorMes','fValorDia','fDiasBase','fDiasTrab','fHoras','fTarifa','fMonto','fArrDesde','fArrHasta','fTurno']
+  ['fCantidad','fValorViaje','fHoras','fTarifa','fMonto','fArrDesde','fArrHasta','fTurno']
     .forEach(id => $(id).addEventListener('input', actualizarPreview));
   document.querySelectorAll('.arr-btn').forEach(b => b.addEventListener('click', () => {
     setArriendoModo(b.dataset.arr);
